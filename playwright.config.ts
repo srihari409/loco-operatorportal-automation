@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import dotenv from 'dotenv';
+import path from 'path';
 
 dotenv.config();
 
 const baseURL = process.env.BASE_URL ?? 'https://operator-dev.loco.com';
 const workers = process.env.CI ? 2 : undefined;
+const operatorAdminAuthFile = path.join(__dirname, '.auth/operator-admin.json');
 
 export default defineConfig({
   testDir: './tests',
@@ -32,9 +34,26 @@ export default defineConfig({
   outputDir: 'test-results',
   projects: [
     {
-      name: 'chromium',
+      name: 'setup',
+      testMatch: /.*\.setup\.ts/,
       use: {
         ...devices['Desktop Chrome']
+      }
+    },
+    {
+      name: 'auth-flow',
+      testMatch: '**/auth/*.spec.ts',
+      use: {
+        ...devices['Desktop Chrome']
+      }
+    },
+    {
+      name: 'chromium',
+      dependencies: ['setup'],
+      testIgnore: ['**/auth/*.spec.ts', '**/*.setup.ts'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: operatorAdminAuthFile
       }
     }
   ]

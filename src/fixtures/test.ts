@@ -20,12 +20,11 @@ export const test = base.extend<LocoFixtures>({
     await use(new OperatorPortalPage(page));
   },
 
-  authenticatedPage: async ({ page, loginPage, operatorPortalPage }, use) => {
-    await loginPage.goto();
-    await loginPage.login(env.operatorAdminEmail, env.operatorAdminPassword);
-    await operatorPortalPage.expectShellVisible();
-    await use(page);
-  },
+authenticatedPage: async ({ page, operatorPortalPage }, use) => {
+  await page.goto('/');
+  await operatorPortalPage.expectShellVisible();
+  await use(page);
+},
 
   portalApi: async ({}, use) => {
     const apiContext: APIRequestContext = await request.newContext({
