@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import path from 'path';
 import { hasOperatorAdminCredentials } from '../../../src/config/env';
 import { test } from '../../../src/fixtures/test';
@@ -21,7 +20,12 @@ test.describe('Operator Portal Add Brand form', () => {
 
   test('OP-BRAND-TC-002 @sanity @brands Verify if operator admin is able to create a brand with valid required details', async ({ brandsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-BRAND-TC-002');
-    const brandName = `Auto.Brand.${randomUUID()}`;
+    const now = new Date();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('');
+    const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+      .map(value => String(value).padStart(2, '0')).join('');
+    const brandName = `Auto.Brand.${date}.${time}`;
 
     await brandsPage.goto();
     await brandsPage.expectLoaded();
