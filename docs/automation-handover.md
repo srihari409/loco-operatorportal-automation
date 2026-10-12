@@ -2,7 +2,7 @@
 
 **Audience:** Automation engineers, QA reviewers, and maintainers  
 **Framework:** Playwright with TypeScript  
-**Handover scope:** Authentication, portal shell, four listing pages, non-submitting Add Brand form smoke coverage, and Brand creation/details/persistence sanity coverage
+**Handover scope:** Authentication, portal shell, four listing pages, non-submitting Add Brand and Add Reward form smoke coverage, and Brand creation/details/persistence sanity coverage
 
 > This document describes the current implementation and separates it from proposed work. No portal tests were run while preparing this handover. No credentials, environment values, or browser session contents are included.
 
@@ -10,7 +10,7 @@ The LOCO logo can be added later at `docs/assets/loco-logo.png`. The `docs/asset
 
 ## 1. Project overview
 
-The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect the Add Brand form without submitting it, and create an automation brand through a separate sanity test that verifies saved details and persistence after reload.
+The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect Add Brand and Add Reward forms without submitting them, and create an automation brand through a separate sanity test that verifies saved details and persistence after reload.
 
 Smoke tests do not create, update, or delete portal records. The separate Brand Create Sanity test creates a brand and must run only with automation-safe dev organization credentials. Created brands are retained: cleanup/deactivation is not automated, and the test does not edit or delete existing brands. This environment restriction is an execution policy; the code checks credential presence and the brand-name prefix, but does not enforce an organization allowlist.
 
@@ -62,6 +62,7 @@ loco-operatorportal-automation/
 │   ├── auth/login.spec.ts
 │   ├── smoke/global-smoke.spec.ts
 │   ├── features/brands/brand-create.spec.ts
+│   ├── features/rewards/reward-create.spec.ts
 │   └── fixtures/assets/brand-logo.png
 └── docs/
     ├── automation-handover.md
@@ -212,10 +213,17 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-GLOBAL-TC-005` | Campaigns URL, main heading, new action, status/date/type controls | `@smoke @campaigns` | Global smoke spec |
 | `OP-BRAND-TC-001` | Open empty Add Brand form, verify controls and disabled create button, close and verify listing | `@smoke @brands` | `tests/features/brands/brand-create.spec.ts` |
 | `OP-BRAND-TC-002` | Create a brand with valid required details; verify its details modal before and after listing reload | `@sanity @brands` | `tests/features/brands/brand-create.spec.ts` |
+| `OP-REWARD-TC-001` | View Add Reward default fields and reward-type options, assert disabled Create Reward, cancel, and verify listing | `@smoke @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 
-**Counts:** Eight business tests exist. The Chromium smoke command still executes six business tests plus one setup test: seven executions. The Brand spec runs two business tests plus setup: three executions. `npm test` includes all eight business tests plus setup, producing nine executions if all tests are selected and credentials are available.
+**Counts:** Nine business tests exist. The Chromium smoke command executes seven business tests plus one setup test: eight executions. The Brand spec runs two business tests plus setup: three executions. `npm test` includes all nine business tests plus setup, producing ten executions if all tests are selected and credentials are available.
 
-**Recorded validation:** The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+**Recorded validation:** After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+
+### Completed Add Reward form smoke flow
+
+`OP-REWARD-TC-001 @smoke @rewards` opens the Rewards listing and the named **Add New Reward** dialog, checks all four default input placeholders and the Reward Type combobox, verifies **Free Spins** as the default, and inspects **Free Spins, Bonus Cash, Virtual Currency, Voucher** options in the portal-rendered listbox. Escape dismisses the options without changing type; the test asserts Create Reward is disabled, cancels the modal, and verifies the listing returns. It never clicks Create Reward or creates a record.
+
+This coverage does not select alternative reward types, fill inputs, or trigger validation. Empty-field blur errors were observed during inspection but are not automated. Required markers are visual rather than native/ARIA requirements. Name/value/bonus-code counters differ from DOM maximum lengths; resolve these before boundary tests. No upload input was observed in the default Free Spins form.
 
 ### Completed Brand Create Sanity flow
 
@@ -250,7 +258,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `src/pages/LoginPage.ts` | Login route, input discovery, form readiness, login action |
 | `src/pages/OperatorPortalPage.ts` | Broad shell check, any-core-navigation check, generic navigation action |
 | `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, exact generated-card matching, details modal assertions, and read-only close navigation |
-| `src/pages/RewardsPage.ts` | Listing readiness; handles multiple Add Reward buttons as a collection |
+| `src/pages/RewardsPage.ts` | Listing readiness, named Add Reward dialog, default fields/type, dropdown option checks, disabled create assertion, and Cancel/X close methods |
 | `src/pages/StreamersPage.ts` | Listing readiness, search placeholder, initial sort/status dropdowns |
 | `src/pages/CampaignsPage.ts` | Listing readiness, initial date/type dropdowns and status filters |
 | `src/api/PortalApiClient.ts` | Thin GET/POST/PATCH/DELETE wrapper; no business endpoint logic or response assertions |
@@ -260,6 +268,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `tests/auth/login.spec.ts` | Independent positive login test |
 | `tests/smoke/global-smoke.spec.ts` | Shell plus four independent listing tests |
 | `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and Brand creation sanity with details/persistence checks |
+| `tests/features/rewards/reward-create.spec.ts` | Non-submitting Add Reward modal smoke test with type-option inventory and Cancel navigation |
 | `tests/fixtures/assets/brand-logo.png` | Reusable Brand logo upload fixture; PNG, 1254×1254, within the inspected size constraints |
 | `docs/automation-handover.md` | Current framework handover and extension guidance |
 | `docs/assets/.gitkeep` | Preserves the documentation assets directory |
@@ -309,13 +318,14 @@ main.getByPlaceholder('Search streamers...', { exact: true });
 | Situation | Current approach | Reason/maintenance implication |
 |---|---|---|
 | Brands status casing | Anchored case-insensitive names | Accessible text was lowercase despite capitalized visible styling |
-| Duplicate Add Reward actions | Count polling and visibility checks for the collection | Toolbar and empty state both expose Add Reward; no arbitrary first match |
+| Duplicate Add Reward actions | Collection checks for listing readiness; documented first-action fallback for opening the form | Toolbar and empty state expose the same form action; the positional fallback is limited to non-submitting open behavior |
 | Unlabelled dropdowns | Combobox role filtered by anchored displayed text | Depends on initial selections; unsuitable after changing them |
 | Unlabelled Brand inputs | Exact placeholders | Inspected inputs lack associated accessible labels |
 | Hidden logo upload | `main.locator('input#logo-upload')`, `toBeAttached()` | Hidden file input should not be asserted visible |
 | Unnamed form close button | Form heading → parent → button | Verified structural fallback; depends on current heading/button layout |
 | Creation confirmation outside main | Named `Brand Create Confirmation` dialog → exact Confirm button | Portal-rendered dialog is an intentional exception to main scoping |
 | Brand Details modal | Named dialog with heading-scoped field containers | View overlays the listing without URL navigation; logo and theme locators exclude the preview, and the unnamed close X uses the verified header structure |
+| Add Reward modal/options | Named dialog and exact placeholders; page-scoped listbox with exact option names | The dropdown is rendered outside the modal; Escape closes it without selecting another type |
 | Created Brand card | Main-scoped button/card filtered by its exact generated level-3 heading | Verifies a single matching card without relying on record order |
 
 Avoid broad body-text matching, CSS styling classes, record indexes, long composite card names, and `.first()` to suppress duplicate matches. Existing Login and portal-shell helpers still use broader `.or(...).first()` fallbacks; that is legacy behavior, not the preferred pattern for new coverage.
@@ -366,6 +376,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 - Only operator-admin positive authentication is implemented; logout, invalid credentials, expiry recovery, and other roles are not tested.
 - Shell assertions are broad and require only one core navigation item, not every expected item. The login spec's object-defined soft assertion adds no functional verification beyond shell checks.
 - Listing checks validate routes and controls, not record data, searching, filtering, sorting, pagination, or sidebar transitions.
+- Rewards form smoke covers only the initial Free Spins form; alternate-type conditional fields, validation behavior, and creation remain untested.
 - Rewards and Campaigns were empty during inspection; populated-list columns and rendering remain unverified. Streamers headers were visible in `<thead>` markup but did not match `columnheader` role queries during inspection.
 - Brand creation verifies exact generated-card visibility, saved modal fields, logo loading, color, country/age, language, metadata presence, and persistence after listing reload. Submission-error cases and additional language selections remain untested; logo loading does not prove byte-for-byte upload identity, and Created At timezone/value correctness is not asserted.
 - Cleanup/deactivation is not automated; created automation brands remain in the dev organization. Existing brands are not edited, deleted, or deactivated.
