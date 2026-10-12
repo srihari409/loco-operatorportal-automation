@@ -1,5 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 
+export type CreateBrandDetails = {
+  brandName: string;
+  description: string;
+  redirectionUrl: string;
+  rewardsTermsUrl: string;
+  themeColor: string;
+};
+
 export class BrandsPage {
   constructor(private readonly page: Page) {}
 
@@ -73,5 +81,63 @@ export class BrandsPage {
     await this.closeCreateBrandButton.click();
     await expect(this.createBrandHeading).toHaveCount(0);
     await expect(this.addBrandButton).toBeVisible();
+  }
+
+  async fillCreateBrandDetails(data: CreateBrandDetails): Promise<void> {
+    if (!data.brandName.startsWith('Auto.Brand.')) {
+      throw new Error('Automation-created brand names must start with Auto.Brand.');
+    }
+    await this.main.getByPlaceholder('e.g., Nexus Casino', { exact: true }).fill(data.brandName);
+    await this.main.getByPlaceholder('Describe your brand identity and value proposition', { exact: true }).fill(data.description);
+    await this.main.getByPlaceholder('e.g., https://example.com/campaign', { exact: true }).fill(data.redirectionUrl);
+    await this.main.getByPlaceholder('e.g., https://example.com', { exact: true }).fill(data.rewardsTermsUrl);
+    await this.main.getByPlaceholder('B2B2B2', { exact: true }).fill(data.themeColor);
+  }
+
+  async uploadBrandLogo(path: string): Promise<void> {
+    await this.main.locator('input#logo-upload').setInputFiles(path);
+    await expect(this.main.getByRole('img', { name: 'Selected logo', exact: true })).toBeVisible();
+  }
+
+  async selectCountry(countryName: string): Promise<void> {
+    await this.main.getByRole('button', { name: countryName, exact: true }).click();
+  }
+
+  async expectCountrySelected(countryName: string): Promise<void> {
+    await expect(this.main.getByRole('button', { name: `${countryName} ✓`, exact: true })).toBeVisible();
+  }
+
+  async expectTurkeyAgeRestriction(): Promise<void> {
+    await this.expectCountrySelected('Turkey');
+    await expect(this.main.getByRole('combobox').filter({ hasText: /^18\+$/ })).toBeVisible();
+  }
+
+  async expectCreateBrandButtonEnabled(): Promise<void> {
+    await expect(this.createBrandButton).toBeEnabled();
+  }
+
+  async submitCreateBrand(): Promise<void> {
+    const brandName = await this.main.getByPlaceholder('e.g., Nexus Casino', { exact: true }).inputValue();
+    if (!brandName.startsWith('Auto.Brand.')) {
+      throw new Error('Only Auto.Brand. brands may be submitted by automation.');
+    }
+    await this.expectCreateBrandButtonEnabled();
+    await this.createBrandButton.click();
+    // Confirmation is rendered outside main, so scope its action to the named dialog.
+    const confirmation = this.page.getByRole('dialog', { name: 'Brand Create Confirmation', exact: true });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(this.createBrandHeading).toHaveCount(0);
+  }
+
+  async expectBrandVisibleOnListing(brandName: string): Promise<void> {
+    const heading = this.main.getByRole('heading', { name: brandName, exact: true, level: 3 });
+    const card = this.main.getByRole('button').filter({
+      has: this.page.getByRole('heading', { name: brandName, exact: true, level: 3 })
+    });
+    await expect(heading).toBeVisible();
+    await expect(card).toHaveCount(1);
+    await expect(card).toBeVisible();
   }
 }
