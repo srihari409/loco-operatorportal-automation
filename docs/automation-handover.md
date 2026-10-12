@@ -2,7 +2,7 @@
 
 **Audience:** Automation engineers, QA reviewers, and maintainers  
 **Framework:** Playwright with TypeScript  
-**Handover scope:** Authentication, portal shell, four listing pages, non-submitting Add Brand form smoke coverage, and valid Brand creation sanity coverage
+**Handover scope:** Authentication, portal shell, four listing pages, non-submitting Add Brand form smoke coverage, and Brand creation/details/persistence sanity coverage
 
 > This document describes the current implementation and separates it from proposed work. No portal tests were run while preparing this handover. No credentials, environment values, or browser session contents are included.
 
@@ -10,7 +10,7 @@ The LOCO logo can be added later at `docs/assets/loco-logo.png`. The `docs/asset
 
 ## 1. Project overview
 
-The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect the Add Brand form without submitting it, and create an automation brand through a separate sanity test.
+The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect the Add Brand form without submitting it, and create an automation brand through a separate sanity test that verifies saved details and persistence after reload.
 
 Smoke tests do not create, update, or delete portal records. The separate Brand Create Sanity test creates a brand and must run only with automation-safe dev organization credentials. Created brands are retained: cleanup/deactivation is not automated, and the test does not edit or delete existing brands. This environment restriction is an execution policy; the code checks credential presence and the brand-name prefix, but does not enforce an organization allowlist.
 
@@ -211,11 +211,11 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-GLOBAL-TC-004` | Streamers URL, main heading, add button, search, sort/status controls | `@smoke @streamers` | Global smoke spec |
 | `OP-GLOBAL-TC-005` | Campaigns URL, main heading, new action, status/date/type controls | `@smoke @campaigns` | Global smoke spec |
 | `OP-BRAND-TC-001` | Open empty Add Brand form, verify controls and disabled create button, close and verify listing | `@smoke @brands` | `tests/features/brands/brand-create.spec.ts` |
-| `OP-BRAND-TC-002` | Verify if operator admin is able to create a brand with valid required details | `@sanity @brands` | `tests/features/brands/brand-create.spec.ts` |
+| `OP-BRAND-TC-002` | Create a brand with valid required details; verify its details modal before and after listing reload | `@sanity @brands` | `tests/features/brands/brand-create.spec.ts` |
 
 **Counts:** Eight business tests exist. The Chromium smoke command still executes six business tests plus one setup test: seven executions. The Brand spec runs two business tests plus setup: three executions. `npm test` includes all eight business tests plus setup, producing nine executions if all tests are selected and credentials are available.
 
-**Recorded validation:** The headed smoke command passed seven executions. After Brand Create Sanity was implemented, typecheck passed and the targeted headed Brand spec passed three executions, including setup. The subsequent timestamp naming change passed typecheck; portal tests were not rerun for that naming-only change. These are historical results; no fresh portal execution was performed for this documentation update.
+**Recorded validation:** The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
 
 ### Completed Brand Create Sanity flow
 
@@ -227,8 +227,11 @@ The smoke script does **not** execute the direct login test, even though that te
 4. Selects Turkey, verifies its selected state, and checks the default **18+** age restriction. English remains the default supported language.
 5. Verifies Create Brand is enabled, clicks it, and confirms the named **Brand Create Confirmation** dialog.
 6. Verifies the listing returns and exactly one card with the generated brand heading is visible.
+7. Opens only View for that exact card and verifies saved name, description, redirection URL, Rewards T&C URL, English-only supported languages, Turkey 18+, and theme color (`rgb(255, 106, 0)` for `FF6A00`).
+8. Verifies the field-scoped logo is visible and has `complete && naturalWidth > 0`, and Created At is visible/nonempty without assuming a timezone.
+9. Closes the modal, reloads the listing, reopens the exact generated brand, repeats details/metadata verification, and closes it again.
 
-Names use the execution host's local timestamp and retain the `Auto.Brand.` prefix. Second-level precision can collide if runs generate names within the same second. Detailed View page field verification and cleanup/deactivation are not added yet.
+Names use the execution host's local timestamp and retain the `Auto.Brand.` prefix. Second-level precision can collide if runs generate names within the same second. Brand Details modal verification and reload persistence checks are implemented. Cleanup/deactivation is not automated.
 
 Listing tests navigate directly to listing routes. They verify page loading and controls, not sidebar link destinations, populated record correctness, filter behavior, or creation functionality.
 
@@ -246,7 +249,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `src/fixtures/test.ts` | Custom `test`/`expect` exports, page object fixtures, authenticated page, API context disposal |
 | `src/pages/LoginPage.ts` | Login route, input discovery, form readiness, login action |
 | `src/pages/OperatorPortalPage.ts` | Broad shell check, any-core-navigation check, generic navigation action |
-| `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, and exact generated-card verification |
+| `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, exact generated-card matching, details modal assertions, and read-only close navigation |
 | `src/pages/RewardsPage.ts` | Listing readiness; handles multiple Add Reward buttons as a collection |
 | `src/pages/StreamersPage.ts` | Listing readiness, search placeholder, initial sort/status dropdowns |
 | `src/pages/CampaignsPage.ts` | Listing readiness, initial date/type dropdowns and status filters |
@@ -256,7 +259,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `tests/setup/auth.setup.ts` | Credential guard, login, shell verification, storage-state creation |
 | `tests/auth/login.spec.ts` | Independent positive login test |
 | `tests/smoke/global-smoke.spec.ts` | Shell plus four independent listing tests |
-| `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and valid Brand creation sanity test |
+| `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and Brand creation sanity with details/persistence checks |
 | `tests/fixtures/assets/brand-logo.png` | Reusable Brand logo upload fixture; PNG, 1254×1254, within the inspected size constraints |
 | `docs/automation-handover.md` | Current framework handover and extension guidance |
 | `docs/assets/.gitkeep` | Preserves the documentation assets directory |
@@ -288,7 +291,7 @@ await brandsPage.closeCreateBrandForm();
 await brandsPage.expectLoaded();
 ```
 
-The Brands page object also provides `fillCreateBrandDetails(data)`, `uploadBrandLogo(path)`, `selectCountry(countryName)`, `expectCountrySelected(countryName)`, `expectTurkeyAgeRestriction()`, `expectCreateBrandButtonEnabled()`, `submitCreateBrand()`, and `expectBrandVisibleOnListing(brandName)`. Filling and submission guard the `Auto.Brand.` prefix. Submission handles the confirmation dialog; created-record verification matches the exact generated heading and card, never an arbitrary first card. A separate form component object may become useful as validation coverage expands.
+The Brands page object also provides `fillCreateBrandDetails(data)`, `uploadBrandLogo(path)`, `selectCountry(countryName)`, `expectCountrySelected(countryName)`, `expectTurkeyAgeRestriction()`, `expectCreateBrandButtonEnabled()`, `submitCreateBrand()`, and `expectBrandVisibleOnListing(brandName)`. Filling and submission guard the `Auto.Brand.` prefix. Submission handles the confirmation dialog; created-record verification matches the exact generated heading and card, never an arbitrary first card. The details methods are `openBrandDetails(brandName)`, `expectBrandDetailsLoaded(brandName)`, `expectBrandDetails(expected)`, `expectCreatedAtVisible()`, and `closeBrandDetails()`. An `ExpectedBrandDetails` object extends the original creation data with country, minimum age, and languages; the same object drives creation and saved-field assertions. A separate form component object may become useful as validation coverage expands.
 
 ## 10. Locator strategy
 
@@ -312,6 +315,7 @@ main.getByPlaceholder('Search streamers...', { exact: true });
 | Hidden logo upload | `main.locator('input#logo-upload')`, `toBeAttached()` | Hidden file input should not be asserted visible |
 | Unnamed form close button | Form heading → parent → button | Verified structural fallback; depends on current heading/button layout |
 | Creation confirmation outside main | Named `Brand Create Confirmation` dialog → exact Confirm button | Portal-rendered dialog is an intentional exception to main scoping |
+| Brand Details modal | Named dialog with heading-scoped field containers | View overlays the listing without URL navigation; logo and theme locators exclude the preview, and the unnamed close X uses the verified header structure |
 | Created Brand card | Main-scoped button/card filtered by its exact generated level-3 heading | Verifies a single matching card without relying on record order |
 
 Avoid broad body-text matching, CSS styling classes, record indexes, long composite card names, and `.first()` to suppress duplicate matches. Existing Login and portal-shell helpers still use broader `.or(...).first()` fallbacks; that is legacy behavior, not the preferred pattern for new coverage.
@@ -331,7 +335,7 @@ Tags are literal strings in test titles, selected through Playwright `--grep`. A
 | Tier | Intended scope | Current status | Recommended direction |
 |---|---|---|---|
 | Smoke | Fast portal access and critical UI readiness | Implemented | Keep deterministic and non-mutating; run on relevant changes |
-| Sanity | Focused acceptance after feature changes | Brand Create Sanity implemented | Run with automation-safe dev organization credentials; extend to View/details next |
+| Sanity | Focused acceptance after feature changes | Brand Create Sanity implemented | Run with automation-safe dev organization credentials; includes details and persistence; keep cleanup explicitly controlled |
 | Regression | Broader stable feature, negative, and permission coverage | Script exists; no tagged tests | Build approved fixtures, cleanup, and repeatable assertions |
 | E2E | Cross-feature business journeys | Script exists; no tagged tests | Use an isolated environment with explicit ownership of prerequisite data |
 
@@ -363,7 +367,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 - Shell assertions are broad and require only one core navigation item, not every expected item. The login spec's object-defined soft assertion adds no functional verification beyond shell checks.
 - Listing checks validate routes and controls, not record data, searching, filtering, sorting, pagination, or sidebar transitions.
 - Rewards and Campaigns were empty during inspection; populated-list columns and rendering remain unverified. Streamers headers were visible in `<thead>` markup but did not match `columnheader` role queries during inspection.
-- Brand creation verifies successful return to the listing and exact generated-card visibility. Detailed View page field verification, reload persistence checks, submission-error cases, and additional language selections are not added yet.
+- Brand creation verifies exact generated-card visibility, saved modal fields, logo loading, color, country/age, language, metadata presence, and persistence after listing reload. Submission-error cases and additional language selections remain untested; logo loading does not prove byte-for-byte upload identity, and Created At timezone/value correctness is not asserted.
 - Cleanup/deactivation is not automated; created automation brands remain in the dev organization. Existing brands are not edited, deleted, or deactivated.
 - Automation-safe dev organization credentials are required operationally, but there is no organization allowlist guard in test code.
 - Unnamed close buttons, missing input labels, and initial-selection dropdown locators introduce maintenance risk.
@@ -378,8 +382,8 @@ Keep one business case per result where possible. Preserve case IDs during refac
 
 | Priority | Work | Completion condition |
 |---|---|---|
-| Next | Brand View/details verification | Open the exact generated brand's View page and verify saved name, description, URLs, theme, logo, Turkey/age, and English; confirm persistence after reload |
-| Later | Brand deactivate cleanup | Inspect confirmation behavior and implement approved cleanup for only the exact automation-created record; never target an existing arbitrary card |
+| Completed | Brand View/details verification | Exact generated-card View checks cover saved fields, logo loading, color, Turkey/age, English, metadata presence, and persistence after reload |
+| Next, after authorization | Brand deactivate cleanup | Inspect confirmation behavior and implement approved cleanup for only the exact automation-created record; never target an existing arbitrary card |
 | Later | Rewards create | Inspect and implement valid creation with approved data, exact record verification, and a cleanup policy |
 | Later | Streamer whitelist | Define automation-safe streamer identities and verify the whitelist workflow against agreed requirements |
 | Later | Campaign create flows | Build prerequisites and creation checks for supported campaign types in the automation-safe dev organization |
@@ -393,7 +397,7 @@ Before adding mutating tests, agree on environment, test-data ownership, authori
 
 ### A concise explanation
 
-> “I worked on a Playwright TypeScript framework for the LOCO Operator Portal using page objects and typed fixtures. Authentication runs in a setup project and saves storage state; each business test gets a fresh browser context initialized from it. I added independent listing smoke tests, a non-submitting Add Brand form test, and a separate Brand creation sanity test for the automation-safe dev organization. Creation uses an Auto.Brand name, reusable logo, Turkey's default age restriction, confirmation handling, and exact listing-card verification. Cases carry Zephyr IDs and tags, with HTML, JUnit, and failure artifacts for diagnosis.”
+> “I worked on a Playwright TypeScript framework for the LOCO Operator Portal using page objects and typed fixtures. Authentication runs in a setup project and saves storage state; each business test gets a fresh browser context initialized from it. I added independent listing smoke tests, a non-submitting Add Brand form test, and a separate Brand creation sanity test for the automation-safe dev organization. Creation uses an Auto.Brand name, reusable logo, Turkey's default age restriction, confirmation handling, exact listing-card matching, and saved modal-field verification repeated after reload. Cases carry Zephyr IDs and tags, with HTML, JUnit, and failure artifacts for diagnosis.”
 
 ### Technical discussion points
 
@@ -405,8 +409,8 @@ Before adding mutating tests, agree on environment, test-data ownership, authori
 | How were selectors chosen? | Inspected live accessibility/DOM; scoped duplicate headings to main, used exact placeholders, and documented structural exceptions |
 | How is Brand test scope controlled? | Non-submitting smoke remains separate from creation sanity; creation uses Auto.Brand names and must run only with automation-safe dev organization credentials |
 | How was a failure resolved? | Brands filter accessible names were lowercase; anchored case-insensitive role names corrected the mismatch |
-| What was validated? | Typecheck, seven headed smoke executions, and three targeted Brand-file executions including setup; the later naming-only change was typechecked |
+| What was validated? | Earlier smoke and Brand-file runs passed; the latest typecheck and headed sanity run passed two executions including setup, with details verified before and after reload |
 | What does Zephyr integration mean today? | Stable title IDs and annotations only; automated result publishing is not implemented |
-| What remains? | Brand View/details next; later deactivate cleanup, Rewards creation, Streamer whitelist, and Campaign creation, followed by broader roles and E2E |
+| What remains? | Approved deactivate cleanup, Rewards creation, Streamer whitelist, and Campaign creation, followed by broader roles and E2E |
 
-Describe implemented work separately from recommendations. Brand creation and exact listing-card verification are completed; detailed View verification, automated cleanup, full regression coverage, API authentication, and automatic Zephyr publishing remain future work.
+Describe implemented work separately from recommendations. Brand creation, exact listing-card matching, detailed View verification, and reload persistence checks are completed; automated cleanup, full regression coverage, API authentication, and automatic Zephyr publishing remain future work.

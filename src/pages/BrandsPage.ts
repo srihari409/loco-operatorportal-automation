@@ -8,6 +8,12 @@ export type CreateBrandDetails = {
   themeColor: string;
 };
 
+export type ExpectedBrandDetails = CreateBrandDetails & {
+  country: string;
+  minimumAge: string;
+  languages: string[];
+};
+
 export class BrandsPage {
   constructor(private readonly page: Page) {}
 
@@ -139,5 +145,70 @@ export class BrandsPage {
     await expect(heading).toBeVisible();
     await expect(card).toHaveCount(1);
     await expect(card).toBeVisible();
+  }
+
+  get brandDetailsDialog() {
+    return this.page.getByRole('dialog', { name: 'Brand Details', exact: true });
+  }
+
+  private detailsField(label: string) {
+    return this.brandDetailsDialog.getByRole('heading', { name: label, exact: true, level: 3 }).locator('..');
+  }
+
+  async openBrandDetails(brandName: string): Promise<void> {
+    await this.expectBrandVisibleOnListing(brandName);
+    const card = this.main.getByRole('button').filter({
+      has: this.page.getByRole('heading', { name: brandName, exact: true, level: 3 })
+    });
+    await card.locator('button').click();
+    await this.page.getByRole('menuitem', { name: 'View', exact: true }).click();
+    await this.expectBrandDetailsLoaded(brandName);
+  }
+
+  async expectBrandDetailsLoaded(brandName: string): Promise<void> {
+    await expect(this.brandDetailsDialog).toBeVisible();
+    await expect(this.brandDetailsDialog.getByRole('heading', { name: 'Brand Details', exact: true, level: 2 })).toBeVisible();
+    await expect(this.detailsField('Brand Name').locator('p')).toHaveText(brandName);
+  }
+
+  async expectBrandDetails(expected: ExpectedBrandDetails): Promise<void> {
+    await this.expectBrandDetailsLoaded(expected.brandName);
+    await expect(this.detailsField('Brand Description').locator('p')).toHaveText(expected.description);
+    await expect(this.detailsField('Redirection URL').locator('p')).toHaveText(expected.redirectionUrl);
+    await expect(this.detailsField('Rewards T&C URL').locator('p')).toHaveText(expected.rewardsTermsUrl);
+    await expect(this.detailsField('Supported Languages').locator('span')).toHaveText(expected.languages);
+
+    const logo = this.detailsField('Brand Logo').getByRole('img', { name: expected.brandName, exact: true });
+    await expect(logo).toBeVisible();
+    await expect.poll(() => logo.evaluate(image => {
+      const element = image as HTMLImageElement;
+      return element.complete && element.naturalWidth > 0;
+    })).toBe(true);
+
+    const hex = expected.themeColor.replace(/^#/, '');
+    const rgb = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+    await expect(this.detailsField('Theme Color').locator('div'))
+      .toHaveCSS('background-color', `rgb(${rgb.join(', ')})`);
+
+    const ageSection = this.brandDetailsDialog.getByRole('heading', {
+      name: 'Age Restrictions by Country (1)', exact: true, level: 3
+    }).locator('..');
+    await expect(ageSection.getByText(expected.country, { exact: true })).toBeVisible();
+    await expect(ageSection.getByText(expected.minimumAge, { exact: true })).toBeVisible();
+  }
+
+  async expectCreatedAtVisible(): Promise<void> {
+    const metadata = this.detailsField('Metadata');
+    const value = metadata.getByText('Created At', { exact: true }).locator('..').locator('p').last();
+    await expect(value).toBeVisible();
+    await expect(value).toHaveText(/\S+/);
+  }
+
+  async closeBrandDetails(): Promise<void> {
+    // The visible X is unnamed; the separately named Close button is hidden.
+    await this.brandDetailsDialog.getByRole('heading', { name: 'Brand Details', exact: true, level: 2 })
+      .locator('..').getByRole('button').click();
+    await expect(this.brandDetailsDialog).toHaveCount(0);
+    await this.expectLoaded();
   }
 }
