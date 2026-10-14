@@ -1,5 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 
+export type CreateRewardDetails = {
+  rewardName: string;
+  rewardValueEnglish: string;
+  rewardType: 'Free Spins';
+  totalSupply: number;
+  operatorBackendBonusCode: string;
+};
+
 export class RewardsPage {
   constructor(private readonly page: Page) {}
 
@@ -49,7 +57,7 @@ export class RewardsPage {
 
   async openAddRewardForm(): Promise<void> {
     // Inspection found toolbar and empty-state actions; the toolbar is first.
-    // This positional fallback is limited to opening the same non-submitting form.
+    // This positional fallback only opens the same form; it never selects a record.
     await this.addRewardButtons.first().click();
     await expect(this.addRewardDialog).toBeVisible();
   }
@@ -67,6 +75,28 @@ export class RewardsPage {
 
   async expectCreateRewardButtonDisabled(): Promise<void> {
     await expect(this.createRewardButton).toBeDisabled();
+  }
+
+  async blurEmptyRequiredFields(): Promise<void> {
+    for (const placeholder of ['e.g., Welcome 50 Spins', 'e.g., 50 Free Spins', 'e.g., 5000', 'e.g., NXS_FS_50']) {
+      const input = this.addRewardDialog.getByPlaceholder(placeholder, { exact: true });
+      await expect(input).toHaveValue('');
+      await input.focus();
+      await input.press('Tab');
+    }
+    await this.expectCreateRewardButtonDisabled();
+  }
+
+  async expectRequiredFieldErrors(): Promise<void> {
+    for (const message of [
+      'Reward Name is required',
+      'English reward value is required',
+      'Total Supply is required',
+      'Operator Backend Bonus Code is required'
+    ]) {
+      await expect(this.addRewardDialog.getByText(message, { exact: true })).toBeVisible();
+    }
+    await this.expectCreateRewardButtonDisabled();
   }
 
   async expectDefaultRewardType(): Promise<void> {
@@ -99,5 +129,48 @@ export class RewardsPage {
       .locator('..').getByRole('button').click();
     await expect(this.addRewardDialog).toHaveCount(0);
     await this.expectLoaded();
+  }
+
+  async fillCreateRewardDetails(data: CreateRewardDetails): Promise<void> {
+    if (!data.rewardName.startsWith('Auto.Reward.') || !/^AUTO_FS_\d+$/.test(data.operatorBackendBonusCode)) {
+      throw new Error('Reward creation requires an Auto.Reward. name and timestamp-based AUTO_FS_ bonus code.');
+    }
+    await this.expectDefaultRewardType();
+    await this.addRewardDialog.getByPlaceholder('e.g., Welcome 50 Spins', { exact: true }).fill(data.rewardName);
+    await this.addRewardDialog.getByPlaceholder('e.g., 50 Free Spins', { exact: true }).fill(data.rewardValueEnglish);
+    await this.addRewardDialog.getByPlaceholder('e.g., 5000', { exact: true }).fill(String(data.totalSupply));
+    await this.addRewardDialog.getByPlaceholder('e.g., NXS_FS_50', { exact: true }).fill(data.operatorBackendBonusCode);
+  }
+
+  async expectCreateRewardButtonEnabled(): Promise<void> {
+    await expect(this.createRewardButton).toBeEnabled();
+  }
+
+  async submitCreateReward(): Promise<void> {
+    const name = await this.addRewardDialog.getByPlaceholder('e.g., Welcome 50 Spins', { exact: true }).inputValue();
+    if (!name.startsWith('Auto.Reward.')) {
+      throw new Error('Only Auto.Reward. records may be created by automation.');
+    }
+    await this.expectCreateRewardButtonEnabled();
+    await this.createRewardButton.click();
+    const confirmation = this.page.getByRole('dialog').filter({
+      has: this.page.getByRole('heading', { name: /reward.*confirmation|confirmation.*reward/i })
+    });
+    const formIncludingHidden = this.page.getByRole('dialog', { name: 'Add New Reward', exact: true, includeHidden: true });
+    await expect.poll(async () => (await confirmation.count()) > 0 || (await formIncludingHidden.count()) === 0).toBe(true);
+    if (await confirmation.count()) {
+      await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
+      await expect(confirmation).toHaveCount(0);
+    }
+    await expect(this.page.getByRole('region', { name: 'Notifications alt+T', exact: true })
+      .getByText('Reward created successfully', { exact: true })).toBeVisible();
+    await expect(formIncludingHidden).toHaveCount(0);
+    await this.expectLoaded();
+  }
+
+  async expectRewardCreated(name: string): Promise<void> {
+    const heading = this.main.getByRole('heading', { name, exact: true, level: 3 });
+    await expect(heading).toHaveCount(1);
+    await expect(heading).toBeVisible();
   }
 }

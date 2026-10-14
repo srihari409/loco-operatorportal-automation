@@ -214,16 +214,49 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-BRAND-TC-001` | Open empty Add Brand form, verify controls and disabled create button, close and verify listing | `@smoke @brands` | `tests/features/brands/brand-create.spec.ts` |
 | `OP-BRAND-TC-002` | Create a brand with valid required details; verify its details modal before and after listing reload | `@sanity @brands` | `tests/features/brands/brand-create.spec.ts` |
 | `OP-REWARD-TC-001` | View Add Reward default fields and reward-type options, assert disabled Create Reward, cancel, and verify listing | `@smoke @rewards` | `tests/features/rewards/reward-create.spec.ts` |
+| `OP-REWARD-TC-002` | Blur empty required inputs, verify four exact errors and disabled Create Reward, then cancel | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
+| `OP-REWARD-TC-003` | Create one Free Spins automation reward, verify success notification, modal closure, and exact listing heading | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 
-**Counts:** Nine business tests exist. The Chromium smoke command executes seven business tests plus one setup test: eight executions. The Brand spec runs two business tests plus setup: three executions. `npm test` includes all nine business tests plus setup, producing ten executions if all tests are selected and credentials are available.
+**Counts:** Eleven business tests exist. The Chromium smoke command executes seven business tests plus one setup test: eight executions. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, and Rewards creation plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all eleven business tests plus setup, producing twelve executions if all tests are selected and credentials are available.
 
-**Recorded validation:** After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+**Recorded validation:** The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
 
 ### Completed Add Reward form smoke flow
 
 `OP-REWARD-TC-001 @smoke @rewards` opens the Rewards listing and the named **Add New Reward** dialog, checks all four default input placeholders and the Reward Type combobox, verifies **Free Spins** as the default, and inspects **Free Spins, Bonus Cash, Virtual Currency, Voucher** options in the portal-rendered listbox. Escape dismisses the options without changing type; the test asserts Create Reward is disabled, cancels the modal, and verifies the listing returns. It never clicks Create Reward or creates a record.
 
-This coverage does not select alternative reward types, fill inputs, or trigger validation. Empty-field blur errors were observed during inspection but are not automated. Required markers are visual rather than native/ARIA requirements. Name/value/bonus-code counters differ from DOM maximum lengths; resolve these before boundary tests. No upload input was observed in the default Free Spins form.
+This coverage does not select alternative reward types, fill inputs, or trigger validation. The separate Rewards sanity case now automates empty-field blur validation; the smoke case remains unchanged. Required markers are visual rather than native/ARIA requirements. Name/value/bonus-code counters differ from DOM maximum lengths; resolve these before boundary tests. No upload input was observed in the default Free Spins form.
+
+### Completed Rewards required-field validation sanity flow
+
+`OP-REWARD-TC-002 @sanity @rewards` opens Add New Reward, asserts the four required text inputs are empty, focuses each input and presses Tab without submitting, and verifies these exact dialog-scoped errors:
+
+- `Reward Name is required`
+- `English reward value is required`
+- `Total Supply is required`
+- `Operator Backend Bonus Code is required`
+
+It verifies Create Reward remains disabled, cancels the modal, and confirms the listing returns. The page object methods are `blurEmptyRequiredFields()` and `expectRequiredFieldErrors()`; both include the disabled-submit assertion. No input values are filled and no records are created or changed.
+
+To run only this non-submitting sanity case:
+
+```bash
+npx playwright test tests/features/rewards/reward-create.spec.ts --project=chromium --grep "OP-REWARD-TC-002" --headed --workers=1
+```
+
+The full `npm run test:sanity` suite selects Brand and Reward creation. Rewards-file `--grep @sanity` also includes Reward creation; use the exact validation case ID above for non-submitting validation only.
+
+### Completed Free Spins Reward creation sanity flow
+
+`OP-REWARD-TC-003 @sanity @rewards` is authorized only with the current automation-safe dev organization credentials. It creates a single new record under the currently selected brand, using `Auto.Reward.YYYYMMDD.HHmmss`, English value **10 Free Spins**, default type **Free Spins**, supply **100**, and `AUTO_FS_YYYYMMDDHHmmss` (timestamp digits without punctuation). Naming uses host-local time at second precision; overlapping runs can collide.
+
+`fillCreateRewardDetails(data)` validates automation prefixes and fills exact dialog-scoped placeholders. `expectCreateRewardButtonEnabled()` checks readiness. `submitCreateReward()` clicks Create Reward once, handles a reward confirmation dialog if present, asserts the observed **Reward created successfully** notification, waits for the modal to detach, and checks listing readiness. `expectRewardCreated(name)` matches exactly one main-scoped level-3 heading.
+
+Inspection of the single created record showed its exact name heading, **10 Free Spins**, **Supply Usage 0 / 100**, and the exact bonus code. The modal closes and the listing updates at the same Rewards URL. A named notification region contains the success message. The inspected active reward overflow menu exposes only **Edit** and **Deactivate**; no View/details action was present, and no menu action was selected. The test attaches a listing accessibility snapshot for review. No edit, deletion, or deactivation is performed, and the record is retained. Test retries are disabled to prevent a verification failure from creating another reward; do not rerun creation automatically after a post-submit failure.
+
+```bash
+npx playwright test tests/features/rewards/reward-create.spec.ts --project=chromium --grep "OP-REWARD-TC-003" --headed --workers=1
+```
 
 ### Completed Brand Create Sanity flow
 
@@ -258,7 +291,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `src/pages/LoginPage.ts` | Login route, input discovery, form readiness, login action |
 | `src/pages/OperatorPortalPage.ts` | Broad shell check, any-core-navigation check, generic navigation action |
 | `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, exact generated-card matching, details modal assertions, and read-only close navigation |
-| `src/pages/RewardsPage.ts` | Listing readiness, named Add Reward dialog, default fields/type, dropdown option checks, disabled create assertion, and Cancel/X close methods |
+| `src/pages/RewardsPage.ts` | Listing readiness, named Add Reward dialog, default fields/type, dropdown option checks, disabled create assertion, required-field blur/error validation, Cancel/X close, and guarded Free Spins creation/success/exact-heading verification |
 | `src/pages/StreamersPage.ts` | Listing readiness, search placeholder, initial sort/status dropdowns |
 | `src/pages/CampaignsPage.ts` | Listing readiness, initial date/type dropdowns and status filters |
 | `src/api/PortalApiClient.ts` | Thin GET/POST/PATCH/DELETE wrapper; no business endpoint logic or response assertions |
@@ -268,7 +301,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `tests/auth/login.spec.ts` | Independent positive login test |
 | `tests/smoke/global-smoke.spec.ts` | Shell plus four independent listing tests |
 | `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and Brand creation sanity with details/persistence checks |
-| `tests/features/rewards/reward-create.spec.ts` | Non-submitting Add Reward modal smoke test with type-option inventory and Cancel navigation |
+| `tests/features/rewards/reward-create.spec.ts` | Non-submitting smoke and required-field validation, plus a separate Free Spins creation sanity case with retries disabled |
 | `tests/fixtures/assets/brand-logo.png` | Reusable Brand logo upload fixture; PNG, 1254×1254, within the inspected size constraints |
 | `docs/automation-handover.md` | Current framework handover and extension guidance |
 | `docs/assets/.gitkeep` | Preserves the documentation assets directory |
@@ -345,7 +378,7 @@ Tags are literal strings in test titles, selected through Playwright `--grep`. A
 | Tier | Intended scope | Current status | Recommended direction |
 |---|---|---|---|
 | Smoke | Fast portal access and critical UI readiness | Implemented | Keep deterministic and non-mutating; run on relevant changes |
-| Sanity | Focused acceptance after feature changes | Brand Create Sanity implemented | Run with automation-safe dev organization credentials; includes details and persistence; keep cleanup explicitly controlled |
+| Sanity | Focused acceptance after feature changes | Brand creation/details, Rewards required-field validation, and Free Spins creation implemented | Run with automation-safe dev organization credentials; includes details and persistence; keep cleanup explicitly controlled |
 | Regression | Broader stable feature, negative, and permission coverage | Script exists; no tagged tests | Build approved fixtures, cleanup, and repeatable assertions |
 | E2E | Cross-feature business journeys | Script exists; no tagged tests | Use an isolated environment with explicit ownership of prerequisite data |
 
@@ -376,7 +409,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 - Only operator-admin positive authentication is implemented; logout, invalid credentials, expiry recovery, and other roles are not tested.
 - Shell assertions are broad and require only one core navigation item, not every expected item. The login spec's object-defined soft assertion adds no functional verification beyond shell checks.
 - Listing checks validate routes and controls, not record data, searching, filtering, sorting, pagination, or sidebar transitions.
-- Rewards form smoke covers only the initial Free Spins form; alternate-type conditional fields, validation behavior, and creation remain untested.
+- Rewards form smoke covers only the initial Free Spins form; alternate-type conditional fields and nonempty/invalid-value validation remain untested. Free Spins creation is separately covered; Reward details and automated cleanup are not. Empty required-field blur validation is covered by the separate sanity case.
 - Rewards and Campaigns were empty during inspection; populated-list columns and rendering remain unverified. Streamers headers were visible in `<thead>` markup but did not match `columnheader` role queries during inspection.
 - Brand creation verifies exact generated-card visibility, saved modal fields, logo loading, color, country/age, language, metadata presence, and persistence after listing reload. Submission-error cases and additional language selections remain untested; logo loading does not prove byte-for-byte upload identity, and Created At timezone/value correctness is not asserted.
 - Cleanup/deactivation is not automated; created automation brands remain in the dev organization. Existing brands are not edited, deleted, or deactivated.
@@ -395,7 +428,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 |---|---|---|
 | Completed | Brand View/details verification | Exact generated-card View checks cover saved fields, logo loading, color, Turkey/age, English, metadata presence, and persistence after reload |
 | Next, after authorization | Brand deactivate cleanup | Inspect confirmation behavior and implement approved cleanup for only the exact automation-created record; never target an existing arbitrary card |
-| Later | Rewards create | Inspect and implement valid creation with approved data, exact record verification, and a cleanup policy |
+| Completed / follow-up | Free Spins Rewards create | Creation success and exact listing heading are implemented; next inspect details behavior and define an approved cleanup policy |
 | Later | Streamer whitelist | Define automation-safe streamer identities and verify the whitelist workflow against agreed requirements |
 | Later | Campaign create flows | Build prerequisites and creation checks for supported campaign types in the automation-safe dev organization |
 | Supporting | Locator contracts, validation, and safe listings | Improve labels and dropdown identities; resolve field limits; expand search/filter/sort and validation checks |
