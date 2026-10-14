@@ -2,7 +2,7 @@
 
 **Audience:** Automation engineers, QA reviewers, and maintainers  
 **Framework:** Playwright with TypeScript  
-**Handover scope:** Authentication, portal shell, four listing pages, non-submitting Add Brand and Add Reward form smoke coverage, and Brand creation/details/persistence sanity coverage
+**Handover scope:** Authentication, portal shell, four listing pages, non-submitting Add Brand, Add Reward, and Add streamer form smoke coverage, and Brand creation/details/persistence sanity coverage
 
 > This document describes the current implementation and separates it from proposed work. No portal tests were run while preparing this handover. No credentials, environment values, or browser session contents are included.
 
@@ -10,7 +10,7 @@ The LOCO logo can be added later at `docs/assets/loco-logo.png`. The `docs/asset
 
 ## 1. Project overview
 
-The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect Add Brand and Add Reward forms without submitting them, and create an automation brand through a separate sanity test that verifies saved details and persistence after reload.
+The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect Add Brand, Add Reward, and Add streamer forms without submitting them, and create an automation brand through a separate sanity test that verifies saved details and persistence after reload.
 
 Smoke tests do not create, update, or delete portal records. The separate Brand Create Sanity test creates a brand and must run only with automation-safe dev organization credentials. Created brands are retained: cleanup/deactivation is not automated, and the test does not edit or delete existing brands. This environment restriction is an execution policy; the code checks credential presence and the brand-name prefix, but does not enforce an organization allowlist.
 
@@ -63,6 +63,7 @@ loco-operatorportal-automation/
 │   ├── smoke/global-smoke.spec.ts
 │   ├── features/brands/brand-create.spec.ts
 │   ├── features/rewards/reward-create.spec.ts
+│   ├── features/streamers/streamer-create.spec.ts
 │   └── fixtures/assets/brand-logo.png
 └── docs/
     ├── automation-handover.md
@@ -216,10 +217,23 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-REWARD-TC-001` | View Add Reward default fields and reward-type options, assert disabled Create Reward, cancel, and verify listing | `@smoke @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-002` | Blur empty required inputs, verify four exact errors and disabled Create Reward, then cancel | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-003` | Create one Free Spins automation reward, verify success notification, modal closure, and exact listing heading | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
+| `OP-STREAMER-TC-001` | Open Whitelist New Streamer, verify heading/guidance, empty profile link and disabled Validate User, cancel, and verify listing | `@smoke @streamers` | `tests/features/streamers/streamer-create.spec.ts` |
 
-**Counts:** Eleven business tests exist. The Chromium smoke command executes seven business tests plus one setup test: eight executions. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, and Rewards creation plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all eleven business tests plus setup, producing twelve executions if all tests are selected and credentials are available.
+**Counts:** Twelve business tests exist. The Chromium smoke command executes eight business tests plus one setup test: nine executions. The targeted Streamers spec runs one business test plus setup: two executions. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, and Rewards creation plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all twelve business tests plus setup, producing thirteen executions if all tests are selected and credentials are available.
 
-**Recorded validation:** The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+**Recorded validation:** After Streamers form smoke was added, typecheck and the targeted headed Streamers `@smoke` command passed **two executions**, including setup. No streamer data was created, whitelisted, or changed.  The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+
+### Completed Add streamer form smoke flow
+
+`OP-STREAMER-TC-001 @smoke @streamers` opens the Streamers listing, clicks the main-scoped Add streamer action, and verifies the named **Whitelist New Streamer** dialog. It checks the modal heading, exact `e.g loco.com/streamers/LuckyAce` placeholder, full-profile-link guidance, accepted-format example, empty input, and disabled **Validate User** button. It cancels and verifies the listing returns. The modal stays on `/dashboard/streamers/`; no profile is entered, no Validate User action is clicked, and no streamer is created or whitelisted.
+
+`StreamersPage` exposes `openAddStreamerForm()`, `expectAddStreamerFormLoaded()`, `expectValidateUserDisabled()`, `expectProfileLinkEmpty()`, `cancelAddStreamerForm()`, and `closeAddStreamerForm()`. Both close helpers use exact dialog-scoped named buttons and wait for removal. The smoke test exercises Cancel; the Close behavior was checked during read-only inspection.
+
+```bash
+npx playwright test tests/features/streamers/streamer-create.spec.ts --project=chromium --grep @smoke --headed --workers=1
+```
+
+Initial inspection found no dropdown/search/upload control inside this modal. Empty blur and malformed draft text showed no inline errors; nonempty malformed input enabled Validate User. Username resolution, any later selection step, and whether validation/selection persists data remain unverified. These are excluded from current automation until inspected with an approved identity and explicit mutation boundaries.
 
 ### Completed Add Reward form smoke flow
 
@@ -292,7 +306,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `src/pages/OperatorPortalPage.ts` | Broad shell check, any-core-navigation check, generic navigation action |
 | `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, exact generated-card matching, details modal assertions, and read-only close navigation |
 | `src/pages/RewardsPage.ts` | Listing readiness, named Add Reward dialog, default fields/type, dropdown option checks, disabled create assertion, required-field blur/error validation, Cancel/X close, and guarded Free Spins creation/success/exact-heading verification |
-| `src/pages/StreamersPage.ts` | Listing readiness, search placeholder, initial sort/status dropdowns |
+| `src/pages/StreamersPage.ts` | Listing readiness, initial search/sort/status controls, named whitelist modal, empty profile-link checks, disabled Validate User, and Cancel/Close helpers |
 | `src/pages/CampaignsPage.ts` | Listing readiness, initial date/type dropdowns and status filters |
 | `src/api/PortalApiClient.ts` | Thin GET/POST/PATCH/DELETE wrapper; no business endpoint logic or response assertions |
 | `src/utils/run-id.ts` | Optional configured ID or UTC timestamp; `uniqueName(prefix)` helper |
@@ -302,6 +316,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `tests/smoke/global-smoke.spec.ts` | Shell plus four independent listing tests |
 | `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and Brand creation sanity with details/persistence checks |
 | `tests/features/rewards/reward-create.spec.ts` | Non-submitting smoke and required-field validation, plus a separate Free Spins creation sanity case with retries disabled |
+| `tests/features/streamers/streamer-create.spec.ts` | Non-submitting whitelist form smoke; checks initial controls and cancels without validating a profile |
 | `tests/fixtures/assets/brand-logo.png` | Reusable Brand logo upload fixture; PNG, 1254×1254, within the inspected size constraints |
 | `docs/automation-handover.md` | Current framework handover and extension guidance |
 | `docs/assets/.gitkeep` | Preserves the documentation assets directory |
@@ -363,6 +378,10 @@ main.getByPlaceholder('Search streamers...', { exact: true });
 
 Avoid broad body-text matching, CSS styling classes, record indexes, long composite card names, and `.first()` to suppress duplicate matches. Existing Login and portal-shell helpers still use broader `.or(...).first()` fallbacks; that is legacy behavior, not the preferred pattern for new coverage.
 
+### Streamers modal locator notes
+
+Scope the initial action to `main` and all modal controls to `page.getByRole('dialog', { name: 'Whitelist New Streamer', exact: true })`. Use the exact profile-link placeholder and named Validate User, Cancel, and Close buttons. Guidance checks use exact dialog-scoped text. Listing search and comboboxes are background controls and must not be mistaken for modal fields. No generated IDs, CSS classes, input indexes, or associated-label assumptions are needed.
+
 ### Add Brand inspection notes
 
 The form stays on the Brands route and has no dialog/form semantic container. Required markers appear for name, redirect URL, logo, theme color, and geographic restriction; inputs lack native/ARIA required attributes. Supported Languages defaults to English. Create Brand is disabled when empty, and the verified X closes the untouched form without a confirmation.
@@ -406,6 +425,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 ## 13. Current limitations
 
 - Chromium/Desktop Chrome is the only configured browser profile; no mobile or cross-browser coverage exists.
+- Streamer coverage stops at empty whitelist-form readiness and Cancel; profile validation, streamer lookup, selection, and actual whitelisting are not implemented.
 - Only operator-admin positive authentication is implemented; logout, invalid credentials, expiry recovery, and other roles are not tested.
 - Shell assertions are broad and require only one core navigation item, not every expected item. The login spec's object-defined soft assertion adds no functional verification beyond shell checks.
 - Listing checks validate routes and controls, not record data, searching, filtering, sorting, pagination, or sidebar transitions.
