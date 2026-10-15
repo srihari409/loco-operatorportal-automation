@@ -75,6 +75,44 @@ export class StreamersPage {
     await expect(this.profileLinkInput).toHaveValue('');
   }
 
+  async enterStreamerProfileLink(profileLink: string): Promise<void> {
+    await this.profileLinkInput.fill(profileLink);
+  }
+
+  async validateUser(): Promise<void> {
+    await expect(this.validateUserButton).toBeEnabled();
+    await this.validateUserButton.click();
+  }
+
+  async expectUserFound(): Promise<void> {
+    // Wait for the resolved result, not just the disappearance of a loading label.
+    await expect(this.addStreamerDialog.getByText('User found!', { exact: true })).toBeVisible();
+  }
+
+  async expectResolvedStreamer(username: string, uid: string): Promise<void> {
+    await expect(this.addStreamerDialog.getByText(`Username: ${username} | UID: ${uid}`, { exact: true })).toBeVisible();
+  }
+
+  async expectDefaultWhitelistLevel(): Promise<void> {
+    const levels = this.addStreamerDialog.getByRole('radiogroup');
+    await expect(levels.getByRole('radio', {
+      name: 'Brand level Whitelist for a specific brand only', exact: true
+    })).toBeChecked();
+    await expect(levels.getByRole('radio', {
+      name: 'Operator level Whitelist across all brands', exact: true
+    })).not.toBeChecked();
+  }
+
+  async expectWhitelistStreamerEnabled(): Promise<void> {
+    const whitelistButton = this.addStreamerDialog.getByRole('button', { name: 'Whitelist Streamer', exact: true });
+    await expect(whitelistButton).toBeVisible();
+    await expect(whitelistButton).toBeEnabled();
+  }
+
+  async expectProfileLinkValue(profileLink: string): Promise<void> {
+    await expect(this.profileLinkInput).toHaveValue(profileLink);
+  }
+
   async cancelAddStreamerForm(): Promise<void> {
     await this.addStreamerDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(this.addStreamerDialog).toHaveCount(0);

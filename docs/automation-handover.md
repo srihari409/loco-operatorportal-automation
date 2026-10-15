@@ -218,10 +218,11 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-REWARD-TC-002` | Blur empty required inputs, verify four exact errors and disabled Create Reward, then cancel | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-003` | Create one Free Spins automation reward, verify success notification, modal closure, and exact listing heading | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-STREAMER-TC-001` | Open Whitelist New Streamer, verify heading/guidance, empty profile link and disabled Validate User, cancel, and verify listing | `@smoke @streamers` | `tests/features/streamers/streamer-create.spec.ts` |
+| `OP-STREAMER-TC-002` | Validate approved existing profile, verify identity and default whitelist choices, cancel without whitelisting | `@sanity @streamers` | `tests/features/streamers/streamer-create.spec.ts` |
 
-**Counts:** Twelve business tests exist. The Chromium smoke command executes eight business tests plus one setup test: nine executions. The targeted Streamers spec runs one business test plus setup: two executions. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, and Rewards creation plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all twelve business tests plus setup, producing thirteen executions if all tests are selected and credentials are available.
+**Counts:** Thirteen business tests exist. The Chromium smoke command executes eight business tests plus one setup test: nine executions. The Streamers spec runs two business tests plus setup; an exact Streamers case-ID grep runs one business test plus setup. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, Rewards creation, and Streamer profile validation plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all thirteen business tests plus setup, producing fourteen executions if all tests are selected and credentials are available.
 
-**Recorded validation:** After Streamers form smoke was added, typecheck and the targeted headed Streamers `@smoke` command passed **two executions**, including setup. No streamer data was created, whitelisted, or changed.  The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+**Recorded validation:** After approved-streamer validation coverage was added, typecheck and the targeted headed `OP-STREAMER-TC-002` command passed **two executions**, including setup. Whitelist defaults were checked without changing them; the modal was canceled without whitelisting.  After Streamers form smoke was added, typecheck and the targeted headed Streamers `@smoke` command passed **two executions**, including setup. No streamer data was created, whitelisted, or changed.  The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
 
 ### Completed Add streamer form smoke flow
 
@@ -233,7 +234,19 @@ The smoke script does **not** execute the direct login test, even though that te
 npx playwright test tests/features/streamers/streamer-create.spec.ts --project=chromium --grep @smoke --headed --workers=1
 ```
 
-Initial inspection found no dropdown/search/upload control inside this modal. Empty blur and malformed draft text showed no inline errors; nonempty malformed input enabled Validate User. Username resolution, any later selection step, and whether validation/selection persists data remain unverified. These are excluded from current automation until inspected with an approved identity and explicit mutation boundaries.
+Initial inspection found no dropdown/search/upload control inside this modal. Empty blur and malformed draft text showed no inline errors; nonempty malformed input enabled Validate User. Subsequent approved-profile inspection resolved Grim.Enigma409 (UID C6VJCS0U72) and revealed staged whitelist-level choices and a separate final Whitelist Streamer action. The selected brand listing stayed unchanged after cancellation; this supports validation-only behavior, without asserting backend side-effect absence. Final whitelisting remains excluded.
+
+### Completed Streamer profile validation-only sanity flow
+
+`OP-STREAMER-TC-002 @sanity @streamers` enters the approved `loco.com/streamers/Grim.Enigma409` profile, clicks only **Validate User**, and waits with a retrying assertion for exact **User found!** text. It verifies **Username: Grim.Enigma409 | UID: C6VJCS0U72**, the retained profile input value, Brand level selected by default, Operator level unselected, and the enabled **Whitelist Streamer** button. It then cancels and confirms the listing returns. Neither radio option nor Whitelist Streamer is clicked.
+
+All result and control locators are scoped to the named Whitelist New Streamer dialog. Radio assertions use exact accessible names inside its radiogroup. There are no fixed waits: the successful result is the completion signal. Reusable methods are `enterStreamerProfileLink()`, `validateUser()`, `expectUserFound()`, `expectResolvedStreamer()`, `expectDefaultWhitelistLevel()`, `expectWhitelistStreamerEnabled()`, and `expectProfileLinkValue()`; existing Cancel navigation is reused.
+
+```bash
+npx playwright test tests/features/streamers/streamer-create.spec.ts --project=chromium --grep "OP-STREAMER-TC-002" --headed --workers=1
+```
+
+This test depends on the approved existing account retaining its username/UID and the inspected default choices. Actual whitelisting, changing levels, invalid-profile errors, and already-whitelisted behavior are not covered. The smoke case remains unchanged.
 
 ### Completed Add Reward form smoke flow
 
@@ -306,7 +319,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `src/pages/OperatorPortalPage.ts` | Broad shell check, any-core-navigation check, generic navigation action |
 | `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, exact generated-card matching, details modal assertions, and read-only close navigation |
 | `src/pages/RewardsPage.ts` | Listing readiness, named Add Reward dialog, default fields/type, dropdown option checks, disabled create assertion, required-field blur/error validation, Cancel/X close, and guarded Free Spins creation/success/exact-heading verification |
-| `src/pages/StreamersPage.ts` | Listing readiness, initial search/sort/status controls, named whitelist modal, empty profile-link checks, disabled Validate User, and Cancel/Close helpers |
+| `src/pages/StreamersPage.ts` | Listing readiness, initial search/sort/status controls, named whitelist modal, empty form checks, approved profile validation, resolved identity/default-level assertions, enabled final-button checks without clicking, and Cancel/Close helpers |
 | `src/pages/CampaignsPage.ts` | Listing readiness, initial date/type dropdowns and status filters |
 | `src/api/PortalApiClient.ts` | Thin GET/POST/PATCH/DELETE wrapper; no business endpoint logic or response assertions |
 | `src/utils/run-id.ts` | Optional configured ID or UTC timestamp; `uniqueName(prefix)` helper |
@@ -316,7 +329,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `tests/smoke/global-smoke.spec.ts` | Shell plus four independent listing tests |
 | `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and Brand creation sanity with details/persistence checks |
 | `tests/features/rewards/reward-create.spec.ts` | Non-submitting smoke and required-field validation, plus a separate Free Spins creation sanity case with retries disabled |
-| `tests/features/streamers/streamer-create.spec.ts` | Non-submitting whitelist form smoke; checks initial controls and cancels without validating a profile |
+| `tests/features/streamers/streamer-create.spec.ts` | Unchanged empty-form smoke plus approved-profile validation-only sanity; both cancel without whitelisting |
 | `tests/fixtures/assets/brand-logo.png` | Reusable Brand logo upload fixture; PNG, 1254×1254, within the inspected size constraints |
 | `docs/automation-handover.md` | Current framework handover and extension guidance |
 | `docs/assets/.gitkeep` | Preserves the documentation assets directory |
@@ -425,7 +438,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 ## 13. Current limitations
 
 - Chromium/Desktop Chrome is the only configured browser profile; no mobile or cross-browser coverage exists.
-- Streamer coverage stops at empty whitelist-form readiness and Cancel; profile validation, streamer lookup, selection, and actual whitelisting are not implemented.
+- Streamer coverage includes initial-form smoke and successful approved-profile validation with identity/default-level checks. Actual whitelisting, changing levels, invalid-profile cases, and already-whitelisted behavior are not implemented.
 - Only operator-admin positive authentication is implemented; logout, invalid credentials, expiry recovery, and other roles are not tested.
 - Shell assertions are broad and require only one core navigation item, not every expected item. The login spec's object-defined soft assertion adds no functional verification beyond shell checks.
 - Listing checks validate routes and controls, not record data, searching, filtering, sorting, pagination, or sidebar transitions.
