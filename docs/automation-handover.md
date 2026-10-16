@@ -64,6 +64,7 @@ loco-operatorportal-automation/
 │   ├── features/brands/brand-create.spec.ts
 │   ├── features/rewards/reward-create.spec.ts
 │   ├── features/streamers/streamer-create.spec.ts
+│   ├── features/campaigns/campaign-create.spec.ts
 │   └── fixtures/assets/brand-logo.png
 └── docs/
     ├── automation-handover.md
@@ -212,18 +213,42 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-GLOBAL-TC-003` | Rewards URL, main heading, Add Reward buttons, status filters | `@smoke @rewards` | Global smoke spec |
 | `OP-GLOBAL-TC-004` | Streamers URL, main heading, add button, search, sort/status controls | `@smoke @streamers` | Global smoke spec |
 | `OP-GLOBAL-TC-005` | Campaigns URL, main heading, new action, status/date/type controls | `@smoke @campaigns` | Global smoke spec |
+| `OP-CAMPAIGN-TC-001` | Select campaign types, verify blocked prerequisites and default preview language, return to unchanged empty listing | `@smoke @campaigns` | `tests/features/campaigns/campaign-create.spec.ts` |
 | `OP-BRAND-TC-001` | Open empty Add Brand form, verify controls and disabled create button, close and verify listing | `@smoke @brands` | `tests/features/brands/brand-create.spec.ts` |
 | `OP-BRAND-TC-002` | Create a brand with valid required details; verify its details modal before and after listing reload | `@sanity @brands` | `tests/features/brands/brand-create.spec.ts` |
 | `OP-REWARD-TC-001` | View Add Reward default fields and reward-type options, assert disabled Create Reward, cancel, and verify listing | `@smoke @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-002` | Blur empty required inputs, verify four exact errors and disabled Create Reward, then cancel | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-003` | Create one Free Spins automation reward, verify success notification, modal closure, and exact listing heading | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
-| `OP-STREAMER-TC-001` | Open Whitelist New Streamer, verify heading/guidance, empty profile link and disabled Validate User, cancel, and verify listing | `@smoke @streamers` | `tests/features/streamers/streamer-create.spec.ts` |
-| `OP-STREAMER-TC-002` | Validate approved existing profile, verify identity and default whitelist choices, cancel without whitelisting | `@sanity @streamers` | `tests/features/streamers/streamer-create.spec.ts` |
-| `OP-STREAMER-TC-003` | Read-only exact pending streamer row checks across three brands, including context and reload persistence | `@sanity @streamers @operator-level` | `tests/features/streamers/streamer-create.spec.ts` |
+| `OP-STREAMER-TC-001` | Open Whitelist New Streamer, verify heading/guidance, empty profile link and disabled Validate User, cancel, and verify listing | `@smoke @streamers` | `tests/features/campaigns/campaign-create.spec.ts` | Non-submitting type/prerequisite smoke under the designated automation brand |
+| `tests/features/streamers/streamer-create.spec.ts` |
+| `OP-STREAMER-TC-002` | Validate approved existing profile, verify identity and default whitelist choices, cancel without whitelisting | `@sanity @streamers` | `tests/features/campaigns/campaign-create.spec.ts` | Non-submitting type/prerequisite smoke under the designated automation brand |
+| `tests/features/streamers/streamer-create.spec.ts` |
+| `OP-STREAMER-TC-003` | Read-only exact pending streamer row checks across three brands, including context and reload persistence | `@sanity @streamers @operator-level` | `tests/features/campaigns/campaign-create.spec.ts` | Non-submitting type/prerequisite smoke under the designated automation brand |
+| `tests/features/streamers/streamer-create.spec.ts` |
 
-**Counts:** Fourteen business tests exist. The Chromium smoke command executes eight business tests plus one setup test: nine executions. The Streamers spec runs three business tests plus setup; an exact Streamers case-ID grep runs one business test plus setup. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, Rewards creation, Streamer profile validation, and read-only cross-brand verification plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all fourteen business tests plus setup, producing fifteen executions if all tests are selected and credentials are available.
+**Counts:** Fifteen business tests exist. The Chromium smoke command executes nine business tests plus one setup test: ten executions. The targeted Campaign spec runs one business test plus setup. The Streamers spec runs three business tests plus setup; an exact Streamers case-ID grep runs one business test plus setup. The Brand spec runs two business tests plus setup; the Rewards spec runs three business tests plus setup. Rewards sanity selects validation and creation plus setup; the full sanity suite selects Brand creation, Rewards validation, Rewards creation, Streamer profile validation, and read-only cross-brand verification plus setup. Use an exact case-ID grep to select non-submitting validation only. `npm test` includes all fifteen business tests plus setup, producing sixteen executions if all tests are selected and credentials are available.
 
-**Recorded validation:** Read-only cross-brand verification passed typecheck and the targeted headed `OP-STREAMER-TC-003` run: **two executions**, including setup. All three brands retained the exact pending row after reload; no whitelist requests or row actions were submitted.  After approved-streamer validation coverage was added, typecheck and the targeted headed `OP-STREAMER-TC-002` command passed **two executions**, including setup. Whitelist defaults were checked without changing them; the modal was canceled without whitelisting.  After Streamers form smoke was added, typecheck and the targeted headed Streamers `@smoke` command passed **two executions**, including setup. No streamer data was created, whitelisted, or changed.  The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+**Recorded validation:** Campaign type/prerequisite smoke passed typecheck and the targeted headed `OP-CAMPAIGN-TC-001` run: **two executions**, including setup. All three types retained blocked prerequisites and Back restored the unchanged empty listing; no campaign was created.  Read-only cross-brand verification passed typecheck and the targeted headed `OP-STREAMER-TC-003` run: **two executions**, including setup. All three brands retained the exact pending row after reload; no whitelist requests or row actions were submitted.  After approved-streamer validation coverage was added, typecheck and the targeted headed `OP-STREAMER-TC-002` command passed **two executions**, including setup. Whitelist defaults were checked without changing them; the modal was canceled without whitelisting.  After Streamers form smoke was added, typecheck and the targeted headed Streamers `@smoke` command passed **two executions**, including setup. No streamer data was created, whitelisted, or changed.  The targeted `OP-REWARD-TC-003` headed run passed **two executions** including setup and created exactly one reward. Following read-only post-create inspection, success-toast and exact-heading assertions were refined and typecheck passed again; creation was not rerun to respect the single-record limit.  After Rewards required-field validation was added, typecheck and the file-scoped headed Rewards `@sanity` command passed: **two executions**, including setup. No data was created or changed; Brand sanity was not selected.  After Add Reward smoke coverage was added, typecheck passed and `npm run test:smoke -- --headed --workers=1` passed **eight executions**, including setup and the non-submitting Rewards form test. No portal records were created or changed in this smoke run. The earlier headed smoke command passed seven executions, and the targeted Brand spec passed three executions including setup. After details/persistence verification was added, `npm run typecheck` passed and `npm run test:sanity -- --headed --workers=1` passed **two executions**: authentication setup and the extended Brand sanity test. This run created one new automation brand and verified its saved details before and after reload. The non-submitting smoke case was unchanged and was not selected by this sanity command.
+
+### Completed non-submitting Campaign creation smoke flow
+
+`OP-CAMPAIGN-TC-001 @smoke @campaigns` selects the exact `Auto.Brand.20261012.230024` context through its Brands heading and verifies Active Brand. It asserts the Campaigns listing is empty before opening toolbar **New Campaign**, then verifies `/dashboard/campaigns/new/`, **Create Campaign**, **Choose Campaign Type**, **Live Preview**, **English (default)**, and three enabled type cards. Continue starts disabled.
+
+| Type | Required prerequisite guidance | Expected enabled actions |
+|---|---|---|
+| LOCO REWARDS | `Need to add streamers and rewards for the campaign` | Add Streamers, Add Rewards |
+| LOCO DROPS | `Need to add streamers and rewards for the campaign` | Add Streamers, Add Rewards |
+| LOCO BATTLES | `Need to add streamers for the campaign` | Add Streamers; Add Rewards is hidden/absent |
+
+Each selection shows **Before you create a campaign** and keeps Continue disabled. The test clicks only type cards and **Back to Campaigns**, which returns to `/dashboard/campaigns/` and the same **No campaigns yet** empty state. It never clicks Continue, Add Streamers, Add Rewards, or preview actions Link now, Claim now, or Join now. Existing listing smoke tests are unchanged.
+
+`CampaignsPage` adds `openNewCampaign()`, `expectCampaignCreationPageLoaded()`, `expectCampaignTypeChoices()`, `selectCampaignType(type)`, `expectPrerequisiteMessage(message)`, `expectPrerequisiteActions(actions)`, `expectContinueDisabled()`, `expectPreviewLanguageDefault()`, `backToCampaigns()`, and `expectEmptyState()`. Locators are scoped to main with exact role names; card buttons are filtered by their exact level-3 heading. There are no fixed waits.
+
+```bash
+npx playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep "OP-CAMPAIGN-TC-001" --headed --workers=1
+```
+
+**Prerequisite limitation:** This test intentionally depends on the designated brand having no campaigns and lacking eligible campaign prerequisites. A pending whitelist request does not establish eligible active streamers. If eligible streamers/rewards are added or the empty campaign baseline changes, the blocked-state assertions may correctly fail and the fixture policy must be reviewed. Later wizard fields, creation, publishing, and launch are not covered; do not alter data to restore this fixture without authorization.
 
 ### Completed Add streamer form smoke flow
 
@@ -352,7 +377,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `src/pages/BrandsPage.ts` | Listing readiness; non-submitting form checks; detail filling, logo upload, country/age checks, enabled submission, confirmation, exact generated-card matching, details modal assertions, and read-only close navigation |
 | `src/pages/RewardsPage.ts` | Listing readiness, named Add Reward dialog, default fields/type, dropdown option checks, disabled create assertion, required-field blur/error validation, Cancel/X close, and guarded Free Spins creation/success/exact-heading verification |
 | `src/pages/StreamersPage.ts` | Listing readiness, initial search/sort/status controls, named whitelist modal, empty form checks, approved profile validation, resolved identity/default-level assertions, enabled final-button checks without clicking, Cancel/Close helpers, context checks, search helpers, and exact row assertions |
-| `src/pages/CampaignsPage.ts` | Listing readiness, initial date/type dropdowns and status filters |
+| `src/pages/CampaignsPage.ts` | Listing readiness, empty state, creation route, exact type cards, preview default, blocked prerequisites, and Back navigation |
 | `src/api/PortalApiClient.ts` | Thin GET/POST/PATCH/DELETE wrapper; no business endpoint logic or response assertions |
 | `src/utils/run-id.ts` | Optional configured ID or UTC timestamp; `uniqueName(prefix)` helper |
 | `src/utils/zephyr.ts` | Adds a `zephyr` annotation containing the case ID |
@@ -361,6 +386,7 @@ Listing tests navigate directly to listing routes. They verify page loading and 
 | `tests/smoke/global-smoke.spec.ts` | Shell plus four independent listing tests |
 | `tests/features/brands/brand-create.spec.ts` | Non-submitting form smoke test and Brand creation sanity with details/persistence checks |
 | `tests/features/rewards/reward-create.spec.ts` | Non-submitting smoke and required-field validation, plus a separate Free Spins creation sanity case with retries disabled |
+| `tests/features/campaigns/campaign-create.spec.ts` | Non-submitting type/prerequisite smoke under the designated automation brand |
 | `tests/features/streamers/streamer-create.spec.ts` | Unchanged empty-form smoke plus approved-profile validation-only sanity; both cancel without whitelisting; a third test reads existing pending rows across three brands |
 | `tests/fixtures/assets/brand-logo.png` | Reusable Brand logo upload fixture; PNG, 1254×1254, within the inspected size constraints |
 | `docs/automation-handover.md` | Current framework handover and extension guidance |
@@ -469,6 +495,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 
 ## 13. Current limitations
 
+- Campaign creation smoke stops at campaign-type selection and blocked prerequisites; later steps require eligible streamers/rewards and remain uninspected. The designated brand must retain its empty campaign baseline.
 - Chromium/Desktop Chrome is the only configured browser profile; no mobile or cross-browser coverage exists.
 - Streamer automation covers initial-form smoke, approved-profile validation, and read-only cross-brand pending verification. Request submission was inspected manually under explicit authorization but is not implemented as a repeatable test. Invalid-profile cases, active approval state, and cleanup are not automated.
 - Only operator-admin positive authentication is implemented; logout, invalid credentials, expiry recovery, and other roles are not tested.
@@ -495,7 +522,7 @@ Keep one business case per result where possible. Preserve case IDs during refac
 | Next, after authorization | Brand deactivate cleanup | Inspect confirmation behavior and implement approved cleanup for only the exact automation-created record; never target an existing arbitrary card |
 | Completed / follow-up | Free Spins Rewards create | Creation success and exact listing heading are implemented; next inspect details behavior and define an approved cleanup policy |
 | Later | Streamer whitelist | Define automation-safe streamer identities and verify the whitelist workflow against agreed requirements |
-| Later | Campaign create flows | Build prerequisites and creation checks for supported campaign types in the automation-safe dev organization |
+| Later | Campaign create flows | Type/prerequisite smoke is implemented; establish approved eligible prerequisites before inspecting later wizard steps or creating campaigns |
 | Supporting | Locator contracts, validation, and safe listings | Improve labels and dropdown identities; resolve field limits; expand search/filter/sort and validation checks |
 | Supporting | Isolated data infrastructure | Add organization guards, collision-safe naming, authenticated API contexts, ownership, and approved cleanup |
 | Longer term | CI, Zephyr publishing, RBAC, and cross-feature E2E | Secure artifacts and result mapping; expand roles, journeys, and browser coverage as requirements are confirmed |
