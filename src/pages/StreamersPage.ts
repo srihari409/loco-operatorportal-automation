@@ -1,5 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
+export type ExpectedStreamerRow = {
+  status: string;
+  liveViewers: number;
+  activeFeatures: string;
+};
+
 export class StreamersPage {
   constructor(private readonly page: Page) {}
 
@@ -45,6 +51,37 @@ export class StreamersPage {
     await expect(this.searchInput).toBeVisible();
     await expect(this.sortDropdown).toBeVisible();
     await expect(this.statusDropdown).toBeVisible();
+  }
+
+  async expectManagingBrand(brandName: string): Promise<void> {
+    await expect(this.main.getByText(`Managing streamers for ${brandName}`, { exact: true })).toBeVisible();
+  }
+
+  async searchStreamer(username: string): Promise<void> {
+    await this.searchInput.fill(username);
+    await expect(this.searchInput).toHaveValue(username);
+  }
+
+  async clearStreamerSearch(): Promise<void> {
+    await this.searchInput.clear();
+    await expect(this.searchInput).toHaveValue('');
+  }
+
+  getStreamerRow(username: string) {
+    return this.main.getByRole('table').getByRole('row').filter({
+      has: this.page.getByText(username, { exact: true })
+    });
+  }
+
+  async expectStreamerRow(username: string, expectedData: ExpectedStreamerRow): Promise<void> {
+    const row = this.getStreamerRow(username);
+    await expect(row).toHaveCount(1);
+    await expect(row).toBeVisible();
+    await expect(row.getByText(username, { exact: true })).toBeVisible();
+    // Inspected column order: Streamer, Status, Live Viewers, Active Features, Actions.
+    await expect(row.getByRole('cell')).toHaveText([
+      username, expectedData.status, String(expectedData.liveViewers), expectedData.activeFeatures, ''
+    ]);
   }
 
   async openAddStreamerForm(): Promise<void> {

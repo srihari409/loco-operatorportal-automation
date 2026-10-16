@@ -50,6 +50,20 @@ export class BrandsPage {
     await this.page.goto('/dashboard/brands/');
   }
 
+  async selectBrandContext(brandName: string): Promise<void> {
+    await this.goto();
+    await this.expectLoaded();
+    // Clicking the exact heading selects context without touching the overflow action.
+    await this.main.getByRole('heading', { name: brandName, exact: true, level: 3 }).click();
+    await this.expectBrandContextSelected(brandName);
+  }
+
+  async expectBrandContextSelected(brandName: string): Promise<void> {
+    await expect(this.page.getByRole('banner').getByRole('button', {
+      name: `${brandName} ${brandName} Logo Active Brand`, exact: true
+    })).toBeVisible();
+  }
+
   async expectLoaded(): Promise<void> {
     await expect(this.page).toHaveURL(/\/dashboard\/brands\/?(?:[?#].*)?$/);
     await expect(this.heading).toBeVisible();

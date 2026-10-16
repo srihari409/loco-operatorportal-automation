@@ -35,4 +35,36 @@ test.describe('Operator Portal Add streamer form', () => {
     await streamersPage.cancelAddStreamerForm();
     await streamersPage.expectLoaded();
   });
+
+  test('OP-STREAMER-TC-003 @sanity @streamers @operator-level Verify pending Operator-level streamer request is visible across brands', async ({ brandsPage, streamersPage, authenticatedPage }, testInfo) => {
+    test.setTimeout(120_000);
+    annotateZephyr(testInfo, 'OP-STREAMER-TC-003');
+    const username = 'Grim.Enigma409';
+    const expectedData = {
+      status: 'Whitelisting Pending',
+      liveViewers: 0,
+      activeFeatures: 'No features active'
+    };
+
+    for (const brandName of ['Auto.Brand.20261012.230024', 'Azure Orbit Casino', 'Emerald Orbit Casino']) {
+      await test.step(`Verify pending streamer in ${brandName} before and after reload`, async () => {
+        await brandsPage.selectBrandContext(brandName);
+        await brandsPage.expectBrandContextSelected(brandName);
+        await streamersPage.goto();
+        await streamersPage.expectLoaded();
+        await streamersPage.expectManagingBrand(brandName);
+        await streamersPage.searchStreamer(username);
+        await streamersPage.expectStreamerRow(username, expectedData);
+
+        await authenticatedPage.reload();
+        await brandsPage.expectBrandContextSelected(brandName);
+        await streamersPage.expectLoaded();
+        await streamersPage.expectManagingBrand(brandName);
+        await streamersPage.expectStreamerRow(username, expectedData);
+        await streamersPage.searchStreamer(username);
+        await streamersPage.expectStreamerRow(username, expectedData);
+        await streamersPage.clearStreamerSearch();
+      });
+    }
+  });
 });
