@@ -1,5 +1,5 @@
 import { hasOperatorAdminCredentials } from '../../../src/config/env';
-import { test } from '../../../src/fixtures/test';
+import { test, expect } from '../../../src/fixtures/test';
 import { annotateZephyr } from '../../../src/utils/zephyr';
 
 test.describe('Operator Portal Add Reward form', () => {
@@ -36,7 +36,7 @@ test.describe('Operator Portal Add Reward form', () => {
     // A failed verification must not retry and create another record.
     test.describe.configure({ retries: 0 });
 
-    test('OP-REWARD-TC-003 @sanity @rewards Verify if operator admin is able to create a Free Spins reward with valid details', async ({ rewardsPage, authenticatedPage }, testInfo) => {
+    test('OP-REWARD-TC-003 @sanity @rewards Verify if operator admin is able to create a Free Spins reward with valid details', async ({ brandsPage, rewardsPage, authenticatedPage }, testInfo) => {
       annotateZephyr(testInfo, 'OP-REWARD-TC-003');
       const now = new Date();
       const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
@@ -44,25 +44,38 @@ test.describe('Operator Portal Add Reward form', () => {
       const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
         .map(value => String(value).padStart(2, '0')).join('');
       const rewardName = `Auto.Reward.${date}.${time}`;
-      console.log(`Creating reward: ${rewardName}`);
-
-      await rewardsPage.goto();
-      await rewardsPage.expectLoaded();
-      await rewardsPage.openAddRewardForm();
-      await rewardsPage.fillCreateRewardDetails({
+      const brandName = 'Auto.Brand.20261012.230024';
+      const data = {
         rewardName,
         rewardValueEnglish: '10 Free Spins',
-        rewardType: 'Free Spins',
+        rewardType: 'Free Spins' as const,
         totalSupply: 100,
         operatorBackendBonusCode: `AUTO_FS_${date}${time}`
-      });
+      };
+      console.log(`Creating reward: ${rewardName}`);
+
+      await brandsPage.selectBrandContext(brandName);
+      await brandsPage.expectBrandContextSelected(brandName);
+      await rewardsPage.goto();
+      await rewardsPage.expectLoaded();
+      await brandsPage.expectBrandContextSelected(brandName);
+      await rewardsPage.openAddRewardForm();
+      await expect(rewardsPage.addRewardDialog.getByText(`Brand: ${brandName}`, { exact: true })).toBeVisible();
+      await rewardsPage.fillCreateRewardDetails(data);
       await rewardsPage.expectCreateRewardButtonEnabled();
       await rewardsPage.submitCreateReward();
-      await rewardsPage.expectRewardCreated(rewardName);
+      await rewardsPage.activeFilter.click();
+      await rewardsPage.expectRewardCreated(rewardName, data);
+      console.log('Success notification: Reward created successfully');
       await testInfo.attach('reward-created-listing', {
         body: await rewardsPage.main.ariaSnapshot(), contentType: 'text/plain'
       });
       console.log('Post-create notifications:', await authenticatedPage.getByRole('region', { name: 'Notifications alt+T', exact: true }).innerText());
+      await authenticatedPage.reload();
+      await brandsPage.expectBrandContextSelected(brandName);
+      await rewardsPage.expectLoaded();
+      await rewardsPage.activeFilter.click();
+      await rewardsPage.expectRewardCreated(rewardName, data);
     });
   });
 });

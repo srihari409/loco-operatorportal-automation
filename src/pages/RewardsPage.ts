@@ -168,9 +168,16 @@ export class RewardsPage {
     await this.expectLoaded();
   }
 
-  async expectRewardCreated(name: string): Promise<void> {
+  async expectRewardCreated(name: string, details?: Pick<CreateRewardDetails, 'rewardValueEnglish' | 'totalSupply' | 'operatorBackendBonusCode'>): Promise<void> {
     const heading = this.main.getByRole('heading', { name, exact: true, level: 3 });
     await expect(heading).toHaveCount(1);
     await expect(heading).toBeVisible();
+    if (details) {
+      // The nearest card ancestor containing its bonus-code element excludes other rewards.
+      const card = heading.locator('xpath=ancestor::div[.//code][1]');
+      await expect(card.getByText(details.rewardValueEnglish, { exact: true })).toBeVisible();
+      await expect(card.locator('code')).toHaveText(details.operatorBackendBonusCode);
+      await expect(card).toContainText(`0 / ${details.totalSupply}`);
+    }
   }
 }
