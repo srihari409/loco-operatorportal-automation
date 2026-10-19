@@ -170,6 +170,43 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.closeCampaignDetails();
   });
 
+  test('OP-CAMPAIGN-TC-007 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Watch X Minutes task', async ({ brandsPage, campaignsPage }, testInfo) => {
+    annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-007');
+    const campaignName = 'Auto.Campaign.Watch.Inspection';
+    const expected = {
+      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318',
+      minutes: 5, rewardValue: '10 Free Spins'
+    };
+    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await campaignsPage.goto();
+    await campaignsPage.expectLoaded();
+    const rowCount = await campaignsPage.captureCampaignDataRowCount();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.openNewCampaign();
+    await campaignsPage.selectCampaignType('LOCO REWARDS');
+    await campaignsPage.continueFromCampaignType();
+    await campaignsPage.fillCampaignName(campaignName);
+    await campaignsPage.selectQuestType('Watch X Minutes');
+    await campaignsPage.expectWatchTaskUnconfigured();
+    await campaignsPage.expectDurationOptions();
+    await campaignsPage.expectWatchLivePreview({ minutes: 15 });
+    await campaignsPage.openCustomWatchDuration();
+    await campaignsPage.expectCustomWatchDurationConstraints();
+    await campaignsPage.fillCustomWatchDuration(0);
+    await campaignsPage.expectCustomWatchDurationValidationError();
+    await campaignsPage.cancelCustomWatchDuration();
+    await campaignsPage.selectWatchDuration(expected.minutes);
+    await campaignsPage.selectTaskStreamer(expected.username);
+    await campaignsPage.expectTaskStreamerSelected(expected.username);
+    await campaignsPage.selectTaskReward(expected.rewardName);
+    await campaignsPage.expectWatchTaskConfigured(expected);
+    await campaignsPage.expectWatchLivePreview(expected);
+    await campaignsPage.backToCampaignTypeSelection();
+    await campaignsPage.backToCampaigns();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.expectCampaignDataRowCount(rowCount);
+  });
+
   test.describe('Scheduled campaign publication', () => {
     test.describe.configure({ retries: 0 });
 

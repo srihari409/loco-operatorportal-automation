@@ -31,6 +31,15 @@ export type ExpectedCampaignDetails = {
   language: string;
   taskCount: string;
 };
+export type WatchPreviewExpected = {
+  minutes: number;
+  username?: string;
+  rewardValue?: string;
+};
+export type WatchTaskExpected = WatchPreviewExpected & {
+  username: string;
+  rewardName: string;
+};
 
 export class CampaignsPage {
   constructor(private readonly page: Page) {}
@@ -217,6 +226,107 @@ export class CampaignsPage {
     for (const name of ['5 mins', '15 mins', '20 mins', '30 mins', 'Custom']) {
       await expect(this.taskPanel.getByRole('button', { name, exact: true })).toBeVisible();
     }
+  }
+
+  async selectWatchDuration(minutes: number): Promise<void> {
+    await this.taskPanel.getByRole('button', { name: `${minutes} mins`, exact: true }).click();
+  }
+
+  get customWatchDurationDialog() {
+    return this.page.getByRole('dialog', { name: 'Add custom time', exact: true });
+  }
+
+  async openCustomWatchDuration(): Promise<void> {
+    await this.taskPanel.getByRole('button', { name: 'Custom', exact: true }).click();
+    await expect(this.customWatchDurationDialog).toBeVisible();
+  }
+
+  async expectCustomWatchDurationConstraints(): Promise<void> {
+    await expect(this.customWatchDurationDialog).toBeVisible();
+    const input = this.customWatchDurationDialog.getByPlaceholder('Enter time in minutes', { exact: true });
+    await expect(input).toBeVisible();
+    await expect(input).toHaveAttribute('type', 'number');
+    await expect(input).toHaveAttribute('min', '1');
+    await expect(input).toHaveValue('');
+  }
+
+  async fillCustomWatchDuration(minutes: number): Promise<void> {
+    const input = this.customWatchDurationDialog.getByPlaceholder('Enter time in minutes', { exact: true });
+    await input.fill(String(minutes));
+    await input.press('Tab');
+  }
+
+  async expectCustomWatchDurationValidationError(): Promise<void> {
+    await expect(this.customWatchDurationDialog.getByText('Please enter appropriate value(>=1)', { exact: true })).toBeVisible();
+  }
+
+  async cancelCustomWatchDuration(): Promise<void> {
+    await this.customWatchDurationDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(this.customWatchDurationDialog).toHaveCount(0);
+    await expect(this.taskPanel).toBeVisible();
+  }
+
+  private taskStreamerCard(username: string) {
+    return this.taskPanel.getByRole('button').filter({ has: this.page.getByText(username, { exact: true }) });
+  }
+
+  async selectTaskStreamer(username: string): Promise<void> {
+    await this.taskPanel.getByPlaceholder('Search streamer', { exact: true }).fill(username);
+    const card = this.taskStreamerCard(username);
+    await expect(card).toHaveCount(1);
+    await card.click();
+    await this.expectTaskStreamerSelected(username);
+  }
+
+  async expectTaskStreamerSelected(username: string): Promise<void> {
+    await expect(this.taskStreamerCard(username).getByRole('checkbox')).toBeChecked();
+    await expect(this.taskPanel.getByText('1 selected', { exact: true })).toBeVisible();
+  }
+
+  async selectTaskReward(rewardName: string): Promise<void> {
+    await this.taskPanel.getByPlaceholder('Search rewards', { exact: true }).fill(rewardName);
+    const card = this.rewardCard(rewardName);
+    await expect(card).toHaveCount(1);
+    await card.click();
+    // Search may retain other cards; assert only the exact card's inspected checkmark.
+    await expect(card.locator(':scope > svg')).toHaveCount(1);
+  }
+
+  async expectWatchTaskUnconfigured(): Promise<void> {
+    await expect(this.main.getByText('0 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectMechanicsContinueDisabled();
+  }
+
+  async expectWatchTaskConfigured(expected: WatchTaskExpected): Promise<void> {
+    await this.expectTaskStreamerSelected(expected.username);
+    await expect(this.rewardCard(expected.rewardName).locator(':scope > svg')).toHaveCount(1);
+    await expect(this.main.getByText('1 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+    await expect(this.questTypeCard('Link Account')).toBeDisabled();
+    await this.expectWatchLivePreview(expected);
+  }
+
+  async expectWatchLivePreview(expected: WatchPreviewExpected): Promise<void> {
+    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+      .locator('..').locator('..');
+    const description = expected.username
+      ? `Watch ${expected.username}'s stream for ${expected.minutes} minutes`
+      : `Watch ${expected.minutes} minutes`;
+    await expect(preview.getByText(description, { exact: true })).toBeVisible();
+    await expect(preview.getByText(`0/${expected.minutes} min`, { exact: true })).toBeVisible();
+    if (expected.rewardValue) {
+      await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
+    }
+  }
+
+  async captureCampaignDataRowCount(): Promise<number> {
+    await this.expectLoaded();
+    return this.main.getByRole('table').locator('tbody').getByRole('row').count();
+  }
+
+  async expectCampaignDataRowCount(count: number): Promise<void> {
+    await expect(this.main.getByRole('table').locator('tbody').getByRole('row')).toHaveCount(count);
   }
 
   async expectStreamerModeOptions(): Promise<void> {
