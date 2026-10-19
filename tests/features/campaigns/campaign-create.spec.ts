@@ -262,24 +262,24 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.continueFromCampaignType();
     await campaignsPage.fillCampaignName(campaignName);
     await campaignsPage.selectQuestType('Send chats on stream');
-    await campaignsPage.expectChatQuantityConstraints();
+    await campaignsPage.expectTaskQuantityConstraints('Quantity of chat');
     await campaignsPage.expectStreamerMode('One Streamer');
     await expect(campaignsPage.taskPanel.getByText('0 selected', { exact: true })).toBeVisible();
     await campaignsPage.expectChatTaskUnconfigured();
     await campaignsPage.expectChatLivePreview({ quantity: 1, rewardValue: '--' });
     for (const quantity of [0, -1]) {
-      await campaignsPage.fillChatQuantity(quantity);
-      await campaignsPage.expectChatQuantityError();
+      await campaignsPage.fillTaskQuantity(quantity);
+      await campaignsPage.expectTaskQuantityError();
       await campaignsPage.expectChatTaskUnconfigured();
     }
     await campaignsPage.selectFollowStreamer(expected.username);
     await campaignsPage.selectTaskReward(expected.rewardName);
-    await campaignsPage.fillChatQuantity(1000);
+    await campaignsPage.fillTaskQuantity(1000);
     await campaignsPage.expectChatTaskConfigured({ ...expected, quantity: 1000 });
-    await campaignsPage.fillChatQuantity(1001);
-    await campaignsPage.expectChatQuantityError();
+    await campaignsPage.fillTaskQuantity(1001);
+    await campaignsPage.expectTaskQuantityError();
     await campaignsPage.expectChatTaskUnconfigured();
-    await campaignsPage.fillChatQuantity(expected.quantity);
+    await campaignsPage.fillTaskQuantity(expected.quantity);
     await campaignsPage.expectChatTaskConfigured(expected);
     await campaignsPage.selectStreamerMode('Multiple Streamers');
     await campaignsPage.expectFollowStreamerSelected(expected.username, 'Multiple Streamers');
@@ -287,6 +287,52 @@ test.describe('Operator Portal Campaign creation', () => {
     await expect(campaignsPage.taskPanel.getByText('For multiple streamers, the chat/sticker quantity should match the number of selected streamers.', { exact: true })).toBeVisible();
     await campaignsPage.selectStreamerMode('One Streamer');
     await campaignsPage.expectChatTaskConfigured(expected);
+    await campaignsPage.backToCampaignTypeSelection();
+    await campaignsPage.backToCampaigns();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.expectCampaignDataRowCount(rowCount);
+  });
+
+  test('OP-CAMPAIGN-TC-010 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Send stickers on stream task', async ({ brandsPage, campaignsPage }, testInfo) => {
+    annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-010');
+    const campaignName = 'Auto.Campaign.Stickers.Inspection';
+    const expected = {
+      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318',
+      rewardValue: '10 Free Spins', quantity: 5
+    };
+    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await campaignsPage.goto();
+    await campaignsPage.expectLoaded();
+    const rowCount = await campaignsPage.captureCampaignDataRowCount();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.openNewCampaign();
+    await campaignsPage.selectCampaignType('LOCO REWARDS');
+    await campaignsPage.continueFromCampaignType();
+    await campaignsPage.fillCampaignName(campaignName);
+    await campaignsPage.selectQuestType('Send stickers on stream');
+    await campaignsPage.expectTaskQuantityConstraints('Quantity of stickers');
+    await campaignsPage.expectStreamerMode('One Streamer');
+    await campaignsPage.expectStickerTaskUnconfigured();
+    await campaignsPage.expectStickerLivePreview({ quantity: 1, rewardValue: '--' });
+    await campaignsPage.selectFollowStreamer(expected.username);
+    await campaignsPage.selectTaskReward(expected.rewardName);
+    for (const quantity of [0, -1]) {
+      await campaignsPage.fillTaskQuantity(quantity);
+      await campaignsPage.expectTaskQuantityError();
+      await campaignsPage.expectStickerTaskUnconfigured();
+    }
+    await campaignsPage.fillTaskQuantity(1000);
+    await campaignsPage.expectStickerTaskConfigured({ ...expected, quantity: 1000 });
+    await campaignsPage.fillTaskQuantity(1001);
+    await campaignsPage.expectTaskQuantityError();
+    await campaignsPage.expectStickerTaskUnconfigured();
+    await campaignsPage.fillTaskQuantity(expected.quantity);
+    await campaignsPage.expectStickerTaskConfigured(expected);
+    await campaignsPage.selectStreamerMode('Multiple Streamers');
+    await campaignsPage.expectFollowStreamerSelected(expected.username, 'Multiple Streamers');
+    await campaignsPage.expectMultipleStreamerQuantityMismatch();
+    await campaignsPage.selectStreamerMode('One Streamer');
+    await campaignsPage.expectStickerTaskConfigured(expected);
     await campaignsPage.backToCampaignTypeSelection();
     await campaignsPage.backToCampaigns();
     await campaignsPage.expectCampaignAbsent(campaignName);

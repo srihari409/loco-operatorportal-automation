@@ -13,6 +13,7 @@
     "test:campaign:watch": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-007 --workers=1",
     "test:campaign:follow": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-008 --workers=1",
     "test:campaign:chats": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-009 --workers=1",
+    "test:campaign:stickers": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-010 --workers=1",
     "test:regression": "playwright test --project=chromium --grep @regression",
     "test:e2e": "playwright test --project=chromium --grep @e2e",
     "test:headed": "playwright test --headed",

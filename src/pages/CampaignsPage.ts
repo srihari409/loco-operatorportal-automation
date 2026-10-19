@@ -42,6 +42,8 @@ export type WatchTaskExpected = WatchPreviewExpected & {
 };
 export type ChatPreviewExpected = { quantity: number; username?: string; rewardValue: string };
 export type ChatTaskExpected = ChatPreviewExpected & { username: string; rewardName: string };
+export type StickerPreviewExpected = ChatPreviewExpected;
+export type StickerTaskExpected = ChatTaskExpected;
 export type StreamerMode = 'One Streamer' | 'Multiple Streamers';
 export type FollowPreviewExpected = { username?: string; rewardValue?: string };
 export type FollowTaskExpected = {
@@ -404,19 +406,19 @@ export class CampaignsPage {
     }
   }
 
-  async fillChatQuantity(value: number | string): Promise<void> {
+  async fillTaskQuantity(value: number | string): Promise<void> {
     const input = this.taskPanel.getByPlaceholder('e.g. 1-1000', { exact: true });
     await input.fill(String(value));
     await input.press('Tab');
     await expect(input).toHaveValue(String(value));
   }
 
-  async expectChatQuantityConstraints(): Promise<void> {
-    await this.expectQuantityInput('Quantity of chat');
+  async expectTaskQuantityConstraints(label: 'Quantity of chat' | 'Quantity of stickers'): Promise<void> {
+    await this.expectQuantityInput(label);
     await expect(this.taskPanel.getByPlaceholder('e.g. 1-1000', { exact: true })).toHaveAttribute('type', 'number');
   }
 
-  async expectChatQuantityError(): Promise<void> {
+  async expectTaskQuantityError(): Promise<void> {
     await expect(this.taskPanel.getByText('Please enter valid value (1-1000)', { exact: true })).toBeVisible();
   }
 
@@ -444,6 +446,44 @@ export class CampaignsPage {
     await expect(preview.getByText(expected.username ? `Chat with ${expected.username}` : 'Chat with all streamers from the list', { exact: true })).toBeVisible();
     await expect(preview.getByText(`0/${expected.quantity}`, { exact: true })).toBeVisible();
     await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
+  }
+
+  async expectStickerTaskUnconfigured(): Promise<void> {
+    await expect(this.taskPanel.getByText('Quantity of stickers', { exact: true })).toBeVisible();
+    await expect(this.main.getByText('0 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectMechanicsContinueDisabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+  }
+
+  async expectStickerTaskConfigured(expected: StickerTaskExpected): Promise<void> {
+    await expect(this.taskPanel.getByText('Quantity of stickers', { exact: true })).toBeVisible();
+    await expect(this.taskPanel.getByPlaceholder('e.g. 1-1000', { exact: true })).toHaveValue(String(expected.quantity));
+    await expect(this.taskPanel.getByText('Please enter valid value (1-1000)', { exact: true })).not.toBeVisible();
+    await this.expectFollowStreamerSelected(expected.username, 'One Streamer');
+    await expect(this.rewardCard(expected.rewardName).locator(':scope > svg')).toHaveCount(1);
+    await expect(this.main.getByText('1 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+    await expect(this.questTypeCard('Link Account')).toBeDisabled();
+    await this.expectStickerLivePreview(expected);
+  }
+
+  async expectStickerLivePreview(expected: StickerPreviewExpected): Promise<void> {
+    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+      .locator('..').locator('..');
+    const instruction = expected.username
+      ? expected.quantity === 1 ? `Send a sticker to ${expected.username}` : `Send ${expected.quantity} stickers to ${expected.username}`
+      : 'Send stickers to all streamers from the list';
+    await expect(preview.getByText(instruction, { exact: true })).toBeVisible();
+    await expect(preview.getByText(`0/${expected.quantity}`, { exact: true })).toBeVisible();
+    await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
+  }
+
+  async expectMultipleStreamerQuantityMismatch(): Promise<void> {
+    await this.expectStreamerMode('Multiple Streamers');
+    await this.expectMultipleStreamerGuidance();
+    await expect(this.taskPanel.getByText('For multiple streamers, the chat/sticker quantity should match the number of selected streamers.', { exact: true })).toBeVisible();
+    await this.expectStickerTaskUnconfigured();
   }
 
   async expectCampaignDataRowCount(count: number): Promise<void> {
