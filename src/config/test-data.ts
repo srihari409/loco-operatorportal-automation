@@ -1,0 +1,74 @@
+const brandName = 'Auto.Brand.20261012.230024';
+const timezone = 'UTC+00:00 - Coordinated Universal Time';
+
+export const campaignTestData = {
+  approved: {
+    brandName,
+    streamer: {
+      username: 'Big.Scythe943',
+    },
+    rewards: {
+      general: {
+        name: 'Auto.Reward.20261018.151318',
+        type: 'Free Spins',
+        value: '10 Free Spins',
+      },
+      linkAccount: {
+        name: 'Auto.Reward.LinkAccount.001',
+        type: 'Free Spins',
+        value: '10 Free Spins',
+        bonusCode: 'LOCO_NEW_ACCOUNT',
+        expectedUsage: '0/100',
+      },
+    },
+  },
+
+  prerequisites: {
+    linkAccountRestrictionEnabled: true,
+    mappingConfiguredManually: true,
+  },
+
+  scenarios: {
+    draftNames: {
+      watch: 'Auto.Campaign.Watch.Inspection',
+      follow: 'Auto.Campaign.Follow.Inspection',
+      chats: 'Auto.Campaign.Chats.Inspection',
+      stickers: 'Auto.Campaign.Stickers.Inspection',
+    },
+    generatedNamePrefixes: {
+      mechanics: 'Auto.Campaign.Mechanics',
+      configuration: 'Auto.Campaign.Config',
+      preview: 'Auto.Campaign.Preview',
+      publication: 'Auto.Campaign.LinkAccount',
+    },
+    watchMinutes: 5,
+    quantity: 5,
+    targeting: {
+      country: 'Turkey',
+      age: '18+',
+      timezone,
+      language: 'English',
+    },
+    schedule: {
+      previewLeadMinutes: 65,
+      publicationLeadHours: 24,
+      durationDays: 7,
+    },
+  },
+
+  persistedLinkAccount: {
+    brand: brandName,
+    campaignName: 'Auto.Campaign.LinkAccount.20261019.015244',
+    type: 'Loco Rewards',
+    questType: 'Link Account',
+    rewardName: 'Auto.Reward.LinkAccount.001',
+    rewardValue: '10 Free Spins',
+    country: 'Turkey',
+    age: '18+',
+    timezone,
+    startTime: `20/10/2026, 01:53:00 (${timezone})`,
+    endTime: `27/10/2026, 01:53:00 (${timezone})`,
+    language: 'English',
+    taskCount: '1 task',
+  },
+} as const;

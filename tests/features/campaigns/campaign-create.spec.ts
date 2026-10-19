@@ -1,4 +1,5 @@
 import { hasOperatorAdminCredentials } from '../../../src/config/env';
+import { campaignTestData } from '../../../src/config/test-data';
 import { test, expect } from '../../../src/fixtures/test';
 import type { ExpectedCampaignDetails } from '../../../src/pages/CampaignsPage';
 import { annotateZephyr } from '../../../src/utils/zephyr';
@@ -8,8 +9,8 @@ test.describe('Operator Portal Campaign creation', () => {
 
   test('OP-CAMPAIGN-TC-001 @smoke @campaigns Verify campaign types are available when prerequisites are satisfied', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-001');
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
-    await brandsPage.expectBrandContextSelected('Auto.Brand.20261012.230024');
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
+    await brandsPage.expectBrandContextSelected(campaignTestData.approved.brandName);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
     await campaignsPage.expectEmptyState();
@@ -35,16 +36,16 @@ test.describe('Operator Portal Campaign creation', () => {
       .map(value => String(value).padStart(2, '0')).join('');
     const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
       .map(value => String(value).padStart(2, '0')).join('');
-    const campaignName = `Auto.Campaign.Config.${date}.${time}`;
+    const campaignName = `${campaignTestData.scenarios.generatedNamePrefixes.configuration}.${date}.${time}`;
 
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
-    await campaignsPage.goto();
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
+    await campaignsPage.expectListingReadyAfter(() => campaignsPage.goto());
     await campaignsPage.expectLoaded();
     const listingBaseline = await campaignsPage.captureListingState();
     await campaignsPage.openNewCampaign();
     await campaignsPage.selectCampaignType('LOCO REWARDS');
     await campaignsPage.continueFromCampaignType();
-    await campaignsPage.configureLinkAccountTask(campaignName, 'Auto.Reward.LinkAccount.001');
+    await campaignsPage.configureLinkAccountTask(campaignName, campaignTestData.approved.rewards.linkAccount.name);
     await campaignsPage.expectTaskConfigured();
     await campaignsPage.continueToConfiguration();
     await campaignsPage.expectConfigurationLoaded();
@@ -54,14 +55,14 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectTimezoneOptions();
     await campaignsPage.expectScheduleRequiredMessages();
     await campaignsPage.expectConfigurationContinueDisabled();
-    await campaignsPage.returnFromConfigurationToListing();
+    await campaignsPage.expectListingReadyAfter(() => campaignsPage.returnFromConfigurationToListing());
     await campaignsPage.expectCampaignAbsent(campaignName);
     await campaignsPage.expectListingUnchanged(listingBaseline);
   });
 
   test('OP-CAMPAIGN-TC-002 @sanity @campaigns @rewards Verify LOCO REWARDS Mechanics controls without creating a campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-002');
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
     const listingBaseline = await campaignsPage.captureListingState();
@@ -72,15 +73,15 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectRewardsMechanicsLoaded();
 
     await campaignsPage.selectQuestType('Link Account');
-    await campaignsPage.expectRewardAvailable('Auto.Reward.LinkAccount.001', {
-      value: '10 Free Spins', bonusCode: 'LOCO_NEW_ACCOUNT', usage: '0/100'
+    await campaignsPage.expectRewardAvailable(campaignTestData.approved.rewards.linkAccount.name, {
+      value: campaignTestData.approved.rewards.linkAccount.value, bonusCode: campaignTestData.approved.rewards.linkAccount.bonusCode, usage: campaignTestData.approved.rewards.linkAccount.expectedUsage
     });
     await campaignsPage.selectQuestType('Watch X Minutes');
     await campaignsPage.expectDurationOptions();
-    await campaignsPage.expectStreamerAvailable('Big.Scythe943');
+    await campaignsPage.expectStreamerAvailable(campaignTestData.approved.streamer.username);
     await campaignsPage.selectQuestType('Follow Streamers');
     await campaignsPage.expectStreamerModeOptions();
-    await campaignsPage.expectStreamerAvailable('Big.Scythe943');
+    await campaignsPage.expectStreamerAvailable(campaignTestData.approved.streamer.username);
 
     for (const [type, label] of [
       ['Send chats on stream', 'Quantity of chat'],
@@ -89,13 +90,13 @@ test.describe('Operator Portal Campaign creation', () => {
       await campaignsPage.selectQuestType(type);
       await campaignsPage.expectQuantityInput(label);
       await campaignsPage.expectStreamerModeOptions();
-      await campaignsPage.expectStreamerAvailable('Big.Scythe943');
+      await campaignsPage.expectStreamerAvailable(campaignTestData.approved.streamer.username);
     }
 
     await campaignsPage.expectMechanicsContinueDisabled();
-    const campaignName = `Auto.Campaign.Mechanics.${new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15)}`;
-    await campaignsPage.configureLinkAccountTask(campaignName, 'Auto.Reward.LinkAccount.001');
-    await campaignsPage.expectRewardSelected('Auto.Reward.LinkAccount.001');
+    const campaignName = `${campaignTestData.scenarios.generatedNamePrefixes.mechanics}.${new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15)}`;
+    await campaignsPage.configureLinkAccountTask(campaignName, campaignTestData.approved.rewards.linkAccount.name);
+    await campaignsPage.expectRewardSelected(campaignTestData.approved.rewards.linkAccount.name);
     await campaignsPage.backToCampaignTypeSelection();
     await campaignsPage.backToCampaigns();
     await campaignsPage.expectCampaignAbsent(campaignName);
@@ -103,10 +104,10 @@ test.describe('Operator Portal Campaign creation', () => {
   });
   test('OP-CAMPAIGN-TC-004 @sanity @campaigns @rewards Verify LOCO REWARDS Preview summary without publishing a campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-004');
-    const brand = 'Auto.Brand.20261012.230024';
-    const rewardName = 'Auto.Reward.LinkAccount.001';
+    const brand = campaignTestData.approved.brandName;
+    const rewardName = campaignTestData.approved.rewards.linkAccount.name;
     const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15);
-    const campaignName = `Auto.Campaign.Preview.${timestamp}`;
+    const campaignName = `${campaignTestData.scenarios.generatedNamePrefixes.preview}.${timestamp}`;
 
     await brandsPage.selectBrandContext(brand);
     await campaignsPage.goto();
@@ -121,8 +122,8 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectDefaultTimezone();
 
     // Ceil to a minute so truncating seconds cannot put the start under 65 minutes ahead.
-    const start = new Date(Math.ceil((Date.now() + 65 * 60_000) / 60_000) * 60_000);
-    const end = new Date(start.getTime() + 7 * 24 * 60 * 60_000);
+    const start = new Date(Math.ceil((Date.now() + campaignTestData.scenarios.schedule.previewLeadMinutes * 60_000) / 60_000) * 60_000);
+    const end = new Date(start.getTime() + campaignTestData.scenarios.schedule.durationDays * 24 * 60 * 60_000);
     const startValue = start.toISOString().slice(0, 16);
     const endValue = end.toISOString().slice(0, 16);
     await campaignsPage.fillDynamicSchedule(startValue, endValue);
@@ -132,8 +133,8 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectPreviewLoaded();
     await campaignsPage.expectPreviewSummary({
       brand, campaignName, campaignType: 'quest', tasks: '1 task', questType: 'Link Account',
-      rewardName, streamers: '0 selected', ageRestrictions: 'Turkey 18+',
-      startValue, endValue, rewardValue: '10 Free Spins'
+      rewardName, streamers: '0 selected', ageRestrictions: `${campaignTestData.scenarios.targeting.country} ${campaignTestData.scenarios.targeting.age}`,
+      startValue, endValue, rewardValue: campaignTestData.approved.rewards.linkAccount.value
     });
     await campaignsPage.expectPublishCampaignEnabled();
     await campaignsPage.discardCampaignDraftFromPreview();
@@ -142,17 +143,7 @@ test.describe('Operator Portal Campaign creation', () => {
   });
   test('OP-CAMPAIGN-TC-006 @regression @campaigns @readonly Verify operator admin can view persisted Link Account campaign details', async ({ brandsPage, campaignsPage, authenticatedPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-006');
-    const timezone = 'UTC+00:00 - Coordinated Universal Time';
-    const expected: ExpectedCampaignDetails = {
-      brand: 'Auto.Brand.20261012.230024',
-      campaignName: 'Auto.Campaign.LinkAccount.20261019.015244',
-      type: 'Loco Rewards', questType: 'Link Account',
-      rewardName: 'Auto.Reward.LinkAccount.001', rewardValue: '10 Free Spins',
-      country: 'Turkey', age: '18+', timezone,
-      startTime: `20/10/2026, 01:53:00 (${timezone})`,
-      endTime: `27/10/2026, 01:53:00 (${timezone})`,
-      language: 'English', taskCount: '1 task'
-    };
+    const expected: ExpectedCampaignDetails = campaignTestData.persistedLinkAccount;
     await brandsPage.selectBrandContext(expected.brand);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
@@ -172,12 +163,12 @@ test.describe('Operator Portal Campaign creation', () => {
 
   test('OP-CAMPAIGN-TC-007 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Watch X Minutes task', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-007');
-    const campaignName = 'Auto.Campaign.Watch.Inspection';
+    const campaignName = campaignTestData.scenarios.draftNames.watch;
     const expected = {
-      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318',
-      minutes: 5, rewardValue: '10 Free Spins'
+      username: campaignTestData.approved.streamer.username, rewardName: campaignTestData.approved.rewards.general.name,
+      minutes: campaignTestData.scenarios.watchMinutes, rewardValue: campaignTestData.approved.rewards.general.value
     };
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
     const rowCount = await campaignsPage.captureCampaignDataRowCount();
@@ -209,11 +200,11 @@ test.describe('Operator Portal Campaign creation', () => {
 
   test('OP-CAMPAIGN-TC-008 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Follow Streamers task', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-008');
-    const campaignName = 'Auto.Campaign.Follow.Inspection';
+    const campaignName = campaignTestData.scenarios.draftNames.follow;
     const expected = {
-      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318', rewardValue: '10 Free Spins'
+      username: campaignTestData.approved.streamer.username, rewardName: campaignTestData.approved.rewards.general.name, rewardValue: campaignTestData.approved.rewards.general.value
     };
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
     const rowCount = await campaignsPage.captureCampaignDataRowCount();
@@ -247,12 +238,12 @@ test.describe('Operator Portal Campaign creation', () => {
 
   test('OP-CAMPAIGN-TC-009 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Send chats on stream task', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-009');
-    const campaignName = 'Auto.Campaign.Chats.Inspection';
+    const campaignName = campaignTestData.scenarios.draftNames.chats;
     const expected = {
-      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318',
-      rewardValue: '10 Free Spins', quantity: 5
+      username: campaignTestData.approved.streamer.username, rewardName: campaignTestData.approved.rewards.general.name,
+      rewardValue: campaignTestData.approved.rewards.general.value, quantity: campaignTestData.scenarios.quantity
     };
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
     const rowCount = await campaignsPage.captureCampaignDataRowCount();
@@ -295,12 +286,12 @@ test.describe('Operator Portal Campaign creation', () => {
 
   test('OP-CAMPAIGN-TC-010 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Send stickers on stream task', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-010');
-    const campaignName = 'Auto.Campaign.Stickers.Inspection';
+    const campaignName = campaignTestData.scenarios.draftNames.stickers;
     const expected = {
-      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318',
-      rewardValue: '10 Free Spins', quantity: 5
+      username: campaignTestData.approved.streamer.username, rewardName: campaignTestData.approved.rewards.general.name,
+      rewardValue: campaignTestData.approved.rewards.general.value, quantity: campaignTestData.scenarios.quantity
     };
-    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
     const rowCount = await campaignsPage.captureCampaignDataRowCount();
@@ -348,10 +339,10 @@ test.describe('Operator Portal Campaign creation', () => {
       if (testInfo.config.workers !== 1 || testInfo.project.repeatEach !== 1) {
         throw new Error('TC-005 requires one worker and one execution. Use npm run test:campaign:publish only for an intentional authorized publication.');
       }
-      const brand = 'Auto.Brand.20261012.230024';
-      const rewardName = 'Auto.Reward.LinkAccount.001';
+      const brand = campaignTestData.approved.brandName;
+      const rewardName = campaignTestData.approved.rewards.linkAccount.name;
       const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15);
-      const campaignName = `Auto.Campaign.LinkAccount.${timestamp}`;
+      const campaignName = `${campaignTestData.scenarios.generatedNamePrefixes.publication}.${timestamp}`;
       console.log('Campaign publication name:', campaignName);
       await brandsPage.selectBrandContext(brand);
       await brandsPage.expectBrandContextSelected(brand);
@@ -363,7 +354,7 @@ test.describe('Operator Portal Campaign creation', () => {
       await campaignsPage.continueFromCampaignType();
       await campaignsPage.selectQuestType('Link Account');
       await campaignsPage.expectRewardAvailable(rewardName, {
-        value: '10 Free Spins', bonusCode: 'LOCO_NEW_ACCOUNT', usage: '0/100'
+        value: campaignTestData.approved.rewards.linkAccount.value, bonusCode: campaignTestData.approved.rewards.linkAccount.bonusCode, usage: campaignTestData.approved.rewards.linkAccount.expectedUsage
       });
       await campaignsPage.configureLinkAccountTask(campaignName, rewardName);
       await campaignsPage.expectRewardSelected(rewardName);
@@ -371,8 +362,8 @@ test.describe('Operator Portal Campaign creation', () => {
       await campaignsPage.continueToConfiguration();
       await campaignsPage.expectDefaultCountryAndAge();
       await campaignsPage.expectDefaultTimezone();
-      const start = new Date(Math.ceil((Date.now() + 24 * 60 * 60_000) / 60_000) * 60_000);
-      const end = new Date(start.getTime() + 7 * 24 * 60 * 60_000);
+      const start = new Date(Math.ceil((Date.now() + campaignTestData.scenarios.schedule.publicationLeadHours * 60 * 60_000) / 60_000) * 60_000);
+      const end = new Date(start.getTime() + campaignTestData.scenarios.schedule.durationDays * 24 * 60 * 60_000);
       const startValue = start.toISOString().slice(0, 16);
       const endValue = end.toISOString().slice(0, 16);
       console.log('Campaign schedule:', JSON.stringify({ startValue, endValue }));
@@ -380,8 +371,8 @@ test.describe('Operator Portal Campaign creation', () => {
       await campaignsPage.continueToPreview();
       await campaignsPage.expectPreviewSummary({
         brand, campaignName, campaignType: 'quest', tasks: '1 task', questType: 'Link Account',
-        rewardName, streamers: '0 selected', ageRestrictions: 'Turkey 18+',
-        startValue, endValue, rewardValue: '10 Free Spins'
+        rewardName, streamers: '0 selected', ageRestrictions: `${campaignTestData.scenarios.targeting.country} ${campaignTestData.scenarios.targeting.age}`,
+        startValue, endValue, rewardValue: campaignTestData.approved.rewards.linkAccount.value
       });
       const result = await campaignsPage.publishCampaign(campaignName);
       await testInfo.attach('campaign-publication-result', {

@@ -862,18 +862,64 @@ export class CampaignsPage {
     await expect(this.main.getByText(name, { exact: true })).toHaveCount(0);
   }
 
+  private get activeCampaignCount() {
+    // The inspected card has an icon/title wrapper beside its count heading.
+    return this.main.getByRole('heading', { name: 'Active Campaigns', exact: true, level: 3 })
+      .locator('..').locator('..').getByRole('heading', { level: 2 });
+  }
+
+  async expectListingReadyAfter(action: () => Promise<void>): Promise<void> {
+    // Register both waits before navigation; the table and summary load separately.
+    const campaignsResponse = this.page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' &&
+        /^\/api\/v1\/operator\/[^/]+\/campaigns\/$/.test(url.pathname) &&
+        url.searchParams.get('status') === 'draft,live,scheduled,active,ended,completed,failed,in_progress';
+    });
+    const analyticsResponse = this.page.waitForResponse(async response => {
+      const url = new URL(response.url());
+      if (response.request().method() !== 'GET' ||
+        !/^\/api\/v1\/operator\/[^/]+\/analytics\/$/.test(url.pathname) ||
+        url.searchParams.get('date_range') !== '30d' ||
+        !url.searchParams.get('metrics')?.split(',').includes('campaigns')) {
+        return false;
+      }
+      const campaigns = await campaignsResponse;
+      return url.pathname === new URL(campaigns.url()).pathname.replace(/campaigns\/$/, 'analytics/');
+    });
+    const [campaigns, analytics] = await Promise.all([campaignsResponse, analyticsResponse, action()]);
+    expect(campaigns.ok()).toBe(true);
+    expect(analytics.ok()).toBe(true);
+    const listing = await campaigns.json();
+    const summary = await analytics.json();
+    expect(listing.success).toBe(true);
+    expect(Array.isArray(listing.data)).toBe(true);
+    expect(summary.success).toBe(true);
+    const count = summary.data?.campaign_metrics?.total_active_campaigns;
+    expect(Number.isInteger(count) && count >= 0).toBe(true);
+    await this.expectLoaded();
+    await expect(this.activeCampaignCount).toHaveText(String(count));
+    if (listing.data.length === 0) {
+      await this.expectEmptyState();
+      await expect(this.main.getByRole('table')).toHaveCount(0);
+    } else {
+      await expect(this.main.getByRole('table')).toBeVisible();
+      await expect(this.main.getByRole('table').locator('tbody').getByRole('row')).not.toHaveCount(0);
+    }
+  }
+
   async captureListingState(): Promise<{ rowCount: number; activeCount: string }> {
     await this.expectLoaded();
     return {
       rowCount: await this.main.getByRole('table').getByRole('row').count(),
-      activeCount: await this.main.getByRole('heading', { name: /^\d+$/, level: 2 }).innerText()
+      activeCount: await this.activeCampaignCount.innerText()
     };
   }
 
   async expectListingUnchanged(baseline: { rowCount: number; activeCount: string }): Promise<void> {
     await this.expectLoaded();
     await expect(this.main.getByRole('table').getByRole('row')).toHaveCount(baseline.rowCount);
-    await expect(this.main.getByRole('heading', { name: /^\d+$/, level: 2 })).toHaveText(baseline.activeCount);
+    await expect(this.activeCampaignCount).toHaveText(baseline.activeCount);
   }
 
   async backToCampaigns(): Promise<void> {
