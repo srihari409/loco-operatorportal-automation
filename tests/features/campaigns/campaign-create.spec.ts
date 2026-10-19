@@ -11,9 +11,7 @@ test.describe('Operator Portal Campaign creation', () => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-001');
     await brandsPage.selectBrandContext(campaignTestData.approved.brandName);
     await brandsPage.expectBrandContextSelected(campaignTestData.approved.brandName);
-    await campaignsPage.goto();
-    await campaignsPage.expectLoaded();
-    await campaignsPage.expectEmptyState();
+    await campaignsPage.expectListingReadyAfter(() => campaignsPage.goto());
     await campaignsPage.openNewCampaign();
     await campaignsPage.expectCampaignCreationPageLoaded();
     await campaignsPage.expectPreviewLanguageDefault();
@@ -24,9 +22,7 @@ test.describe('Operator Portal Campaign creation', () => {
       await campaignsPage.selectCampaignType(type);
       await campaignsPage.expectPrerequisitesSatisfied();
     }
-    await campaignsPage.backToCampaigns();
-    await campaignsPage.expectLoaded();
-    await campaignsPage.expectEmptyState();
+    await campaignsPage.expectListingReadyAfter(() => campaignsPage.backToCampaigns());
   });
 
   test('OP-CAMPAIGN-TC-003 @sanity @campaigns @rewards Verify LOCO REWARDS Configuration defaults and required schedule fields without creating a campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
