@@ -11,6 +11,7 @@
     "test:campaign:publish": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-005 --workers=1",
     "test:campaign:details": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-006 --workers=1",
     "test:campaign:watch": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-007 --workers=1",
+    "test:campaign:follow": "playwright test tests/features/campaigns/campaign-create.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-008 --workers=1",
     "test:regression": "playwright test --project=chromium --grep @regression",
     "test:e2e": "playwright test --project=chromium --grep @e2e",
     "test:headed": "playwright test --headed",

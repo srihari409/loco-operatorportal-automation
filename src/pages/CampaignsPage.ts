@@ -40,6 +40,14 @@ export type WatchTaskExpected = WatchPreviewExpected & {
   username: string;
   rewardName: string;
 };
+export type StreamerMode = 'One Streamer' | 'Multiple Streamers';
+export type FollowPreviewExpected = { username?: string; rewardValue?: string };
+export type FollowTaskExpected = {
+  username: string;
+  rewardName: string;
+  rewardValue: string;
+  mode: StreamerMode;
+};
 
 export class CampaignsPage {
   constructor(private readonly page: Page) {}
@@ -323,6 +331,75 @@ export class CampaignsPage {
   async captureCampaignDataRowCount(): Promise<number> {
     await this.expectLoaded();
     return this.main.getByRole('table').locator('tbody').getByRole('row').count();
+  }
+
+  async selectStreamerMode(mode: StreamerMode): Promise<void> {
+    await this.taskPanel.getByRole('button', { name: mode, exact: true }).click();
+    await this.expectStreamerMode(mode);
+  }
+
+  async expectStreamerMode(mode: StreamerMode): Promise<void> {
+    const selectedRole = mode === 'One Streamer' ? 'radio' : 'checkbox';
+    const otherRole = mode === 'One Streamer' ? 'checkbox' : 'radio';
+    await expect(this.taskPanel.getByRole(selectedRole)).not.toHaveCount(0);
+    await expect(this.taskPanel.getByRole(otherRole)).toHaveCount(0);
+  }
+
+  async selectFollowStreamer(username: string): Promise<void> {
+    await this.taskPanel.getByPlaceholder('Search streamer', { exact: true }).fill(username);
+    const card = this.taskStreamerCard(username);
+    await expect(card).toHaveCount(1);
+    const control = card.getByRole('radio').or(card.getByRole('checkbox'));
+    if (!await control.isChecked()) {
+      await card.click();
+    }
+    await expect(control).toBeChecked();
+  }
+
+  async expectFollowStreamerSelected(username: string, mode: StreamerMode): Promise<void> {
+    await this.expectStreamerMode(mode);
+    await expect(this.taskStreamerCard(username).getByRole(mode === 'One Streamer' ? 'radio' : 'checkbox')).toBeChecked();
+    await expect(this.taskPanel.getByText('1 selected', { exact: true })).toBeVisible();
+  }
+
+  async clearFollowStreamer(username: string): Promise<void> {
+    const card = this.taskStreamerCard(username);
+    await expect(card.getByRole('checkbox')).toBeChecked();
+    await card.click();
+    await expect(card.getByRole('checkbox')).not.toBeChecked();
+  }
+
+  async expectMultipleStreamerGuidance(): Promise<void> {
+    await expect(this.taskPanel.getByText('Users complete this task by engaging with any one of the selected streamers.', { exact: true })).toBeVisible();
+  }
+
+  async expectFollowTaskUnconfigured(username: string, mode: StreamerMode): Promise<void> {
+    await this.expectStreamerMode(mode);
+    await expect(this.taskStreamerCard(username).getByRole(mode === 'One Streamer' ? 'radio' : 'checkbox')).not.toBeChecked();
+    await expect(this.taskPanel.getByText('0 selected', { exact: true })).toBeVisible();
+    await expect(this.main.getByText('0 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectMechanicsContinueDisabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+    await this.expectFollowLivePreview({});
+  }
+
+  async expectFollowTaskConfigured(expected: FollowTaskExpected): Promise<void> {
+    await this.expectFollowStreamerSelected(expected.username, expected.mode);
+    await expect(this.rewardCard(expected.rewardName).locator(':scope > svg')).toHaveCount(1);
+    await expect(this.main.getByText('1 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+    await expect(this.questTypeCard('Link Account')).toBeDisabled();
+    await this.expectFollowLivePreview(expected);
+  }
+
+  async expectFollowLivePreview(expected: FollowPreviewExpected): Promise<void> {
+    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+      .locator('..').locator('..');
+    await expect(preview.getByText(expected.username ? `Follow ${expected.username}` : 'Follow all streamers from the list', { exact: true })).toBeVisible();
+    if (expected.rewardValue) {
+      await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
+    }
   }
 
   async expectCampaignDataRowCount(count: number): Promise<void> {

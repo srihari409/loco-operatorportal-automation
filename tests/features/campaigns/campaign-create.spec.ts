@@ -207,6 +207,44 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectCampaignDataRowCount(rowCount);
   });
 
+  test('OP-CAMPAIGN-TC-008 @sanity @campaigns @rewards @readonly Verify operator admin can configure an unsaved Follow Streamers task', async ({ brandsPage, campaignsPage }, testInfo) => {
+    annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-008');
+    const campaignName = 'Auto.Campaign.Follow.Inspection';
+    const expected = {
+      username: 'Big.Scythe943', rewardName: 'Auto.Reward.20261018.151318', rewardValue: '10 Free Spins'
+    };
+    await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
+    await campaignsPage.goto();
+    await campaignsPage.expectLoaded();
+    const rowCount = await campaignsPage.captureCampaignDataRowCount();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.openNewCampaign();
+    await campaignsPage.selectCampaignType('LOCO REWARDS');
+    await campaignsPage.continueFromCampaignType();
+    await campaignsPage.fillCampaignName(campaignName);
+    await campaignsPage.selectQuestType('Follow Streamers');
+    await campaignsPage.expectFollowTaskUnconfigured(expected.username, 'One Streamer');
+    await campaignsPage.selectFollowStreamer(expected.username);
+    await campaignsPage.selectTaskReward(expected.rewardName);
+    await campaignsPage.expectFollowTaskConfigured({ ...expected, mode: 'One Streamer' });
+
+    await campaignsPage.selectStreamerMode('Multiple Streamers');
+    await campaignsPage.expectFollowStreamerSelected(expected.username, 'Multiple Streamers');
+    await campaignsPage.expectMultipleStreamerGuidance();
+    await campaignsPage.expectFollowTaskConfigured({ ...expected, mode: 'Multiple Streamers' });
+    await campaignsPage.clearFollowStreamer(expected.username);
+    await campaignsPage.expectFollowTaskUnconfigured(expected.username, 'Multiple Streamers');
+    await campaignsPage.selectFollowStreamer(expected.username);
+    await campaignsPage.expectFollowTaskConfigured({ ...expected, mode: 'Multiple Streamers' });
+    await campaignsPage.selectStreamerMode('One Streamer');
+    await campaignsPage.expectFollowTaskConfigured({ ...expected, mode: 'One Streamer' });
+
+    await campaignsPage.backToCampaignTypeSelection();
+    await campaignsPage.backToCampaigns();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.expectCampaignDataRowCount(rowCount);
+  });
+
   test.describe('Scheduled campaign publication', () => {
     test.describe.configure({ retries: 0 });
 
