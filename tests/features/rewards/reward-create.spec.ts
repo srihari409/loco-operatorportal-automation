@@ -36,7 +36,7 @@ test.describe('Operator Portal Add Reward form', () => {
     // A failed verification must not retry and create another record.
     test.describe.configure({ retries: 0 });
 
-    test('OP-REWARD-TC-003 @sanity @rewards Verify if operator admin is able to create a Free Spins reward with valid details', async ({ brandsPage, rewardsPage, authenticatedPage }, testInfo) => {
+    test('OP-REWARD-TC-003 @sanity @rewards @mutation Verify if operator admin is able to create a Free Spins reward with valid details', async ({ brandsPage, rewardsPage, authenticatedPage }, testInfo) => {
       annotateZephyr(testInfo, 'OP-REWARD-TC-003');
       const now = new Date();
       const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]

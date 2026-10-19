@@ -19,7 +19,7 @@ test.describe('Operator Portal Add Brand form', () => {
     await brandsPage.expectLoaded();
   });
 
-  test('OP-BRAND-TC-002 @sanity @brands Verify if operator admin is able to create a brand with valid required details', async ({ brandsPage, authenticatedPage }, testInfo) => {
+  test('OP-BRAND-TC-002 @sanity @brands @mutation Verify if operator admin is able to create a brand with valid required details', async ({ brandsPage, authenticatedPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-BRAND-TC-002');
     const now = new Date();
     const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
