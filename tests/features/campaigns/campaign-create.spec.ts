@@ -1,5 +1,6 @@
 import { hasOperatorAdminCredentials } from '../../../src/config/env';
 import { test } from '../../../src/fixtures/test';
+import type { ExpectedCampaignDetails } from '../../../src/pages/CampaignsPage';
 import { annotateZephyr } from '../../../src/utils/zephyr';
 
 test.describe('Operator Portal Campaign creation', () => {
@@ -139,6 +140,36 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectListingUnchanged(listingBaseline);
     await campaignsPage.expectCampaignAbsent(campaignName);
   });
+  test('OP-CAMPAIGN-TC-006 @regression @campaigns @readonly Verify operator admin can view persisted Link Account campaign details', async ({ brandsPage, campaignsPage, authenticatedPage }, testInfo) => {
+    annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-006');
+    const timezone = 'UTC+00:00 - Coordinated Universal Time';
+    const expected: ExpectedCampaignDetails = {
+      brand: 'Auto.Brand.20261012.230024',
+      campaignName: 'Auto.Campaign.LinkAccount.20261019.015244',
+      type: 'Loco Rewards', questType: 'Link Account',
+      rewardName: 'Auto.Reward.LinkAccount.001', rewardValue: '10 Free Spins',
+      country: 'Turkey', age: '18+', timezone,
+      startTime: `20/10/2026, 01:53:00 (${timezone})`,
+      endTime: `27/10/2026, 01:53:00 (${timezone})`,
+      language: 'English', taskCount: '1 task'
+    };
+    await brandsPage.selectBrandContext(expected.brand);
+    await campaignsPage.goto();
+    await campaignsPage.expectLoaded();
+    const status = await campaignsPage.expectCampaignRow(expected.campaignName, expected);
+    await campaignsPage.openCampaignDetails(expected.campaignName);
+    await campaignsPage.expectCampaignDetails(expected, status);
+    await campaignsPage.closeCampaignDetails();
+
+    await authenticatedPage.reload();
+    await brandsPage.expectBrandContextSelected(expected.brand);
+    await campaignsPage.expectLoaded();
+    const reloadedStatus = await campaignsPage.expectCampaignRow(expected.campaignName, expected);
+    await campaignsPage.openCampaignDetails(expected.campaignName);
+    await campaignsPage.expectCampaignDetails(expected, reloadedStatus);
+    await campaignsPage.closeCampaignDetails();
+  });
+
   test.describe('Scheduled campaign publication', () => {
     test.describe.configure({ retries: 0 });
 

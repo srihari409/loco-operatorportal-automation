@@ -16,6 +16,21 @@ export type CampaignPreviewSummary = {
   endValue: string;
   rewardValue: string;
 };
+export type ExpectedCampaignDetails = {
+  campaignName: string;
+  brand: string;
+  type: string;
+  questType: string;
+  rewardName: string;
+  rewardValue: string;
+  country: string;
+  age: string;
+  timezone: string;
+  startTime: string;
+  endTime: string;
+  language: string;
+  taskCount: string;
+};
 
 export class CampaignsPage {
   constructor(private readonly page: Page) {}
@@ -479,6 +494,83 @@ export class CampaignsPage {
     await this.page.reload();
     await this.expectLoaded();
     await this.expectPublishedCampaign(campaignName, startValue, endValue);
+  }
+
+  getCampaignRow(name: string) {
+    return this.main.getByRole('table').getByRole('row').filter({
+      has: this.page.getByText(name, { exact: true })
+    });
+  }
+
+  async expectCampaignRow(name: string, expected: { type: string }): Promise<string> {
+    const row = this.getCampaignRow(name);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(name, { exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: expected.type, exact: true })).toBeVisible();
+    // Resolve the Status column from its header instead of hardcoding its position/value.
+    const header = this.main.getByRole('table').locator('thead').getByRole('cell', { name: 'Status', exact: true });
+    const column = await header.evaluate(cell => Array.from(cell.parentElement!.children).indexOf(cell));
+    const statusCell = row.getByRole('cell').nth(column);
+    await expect(statusCell).toHaveText(/\S+/);
+    return (await statusCell.textContent())!.trim();
+  }
+
+  get campaignDetailsDialog() {
+    return this.page.getByRole('dialog', { name: 'Campaign Details', exact: true });
+  }
+
+  private campaignDetailsField(label: string) {
+    if (label === 'Reward' || label === 'Quest Type') {
+      return this.campaignDetailsDialog.getByRole('heading', { name: 'Campaign Mechanics', exact: true, level: 3 })
+        .locator('..').getByText(label, { exact: true }).locator('..');
+    }
+    return this.campaignDetailsDialog.getByText(label, { exact: true }).locator('..');
+  }
+
+  async openCampaignDetails(name: string): Promise<void> {
+    const row = this.getCampaignRow(name);
+    await expect(row).toHaveCount(1);
+    await row.getByRole('button').click();
+    await this.page.getByRole('menu').getByRole('menuitem', { name: 'View', exact: true }).click();
+    await this.expectCampaignDetailsLoaded(name);
+  }
+
+  async expectCampaignDetailsLoaded(name: string): Promise<void> {
+    await expect(this.campaignDetailsDialog).toBeVisible();
+    await expect(this.campaignDetailsDialog.getByRole('heading', { name: 'Campaign Details', exact: true, level: 2 })).toBeVisible();
+    await expect(this.campaignDetailsField('Campaign Name').locator(':scope > p + p')).toHaveText(name);
+    await expect(this.page).toHaveURL(/\/dashboard\/campaigns\/$/);
+  }
+
+  async expectCampaignDetails(expected: ExpectedCampaignDetails, listingStatus: string): Promise<void> {
+    await this.expectCampaignDetailsLoaded(expected.campaignName);
+    const fields = {
+      Brand: expected.brand, Type: expected.type, 'Quest Type': expected.questType,
+      Reward: expected.rewardName, Tasks: expected.taskCount, Timezone: expected.timezone,
+      'Start Time': expected.startTime, 'End Time': expected.endTime
+    };
+    for (const [label, value] of Object.entries(fields)) {
+      await expect(this.campaignDetailsField(label).locator(':scope > p + p')).toHaveText(value);
+    }
+    await expect.poll(async () => (await this.campaignDetailsField('Status').locator(':scope > span').innerText())
+      .trim().toLowerCase()).toBe(listingStatus.toLowerCase());
+    await expect(this.campaignDetailsField('Campaign ID').locator(':scope > p + p')).toHaveText(/\S+/);
+    await expect(this.campaignDetailsField('Created At').locator(':scope > p + p')).toHaveText(/\S+/);
+    const languages = this.campaignDetailsDialog.getByRole('heading', { name: 'Supported Languages', exact: true, level: 3 }).locator('..');
+    await expect(languages.locator('span')).toHaveText([expected.language]);
+    const age = this.campaignDetailsDialog.getByRole('heading', { name: 'Age Restrictions by Country (1)', exact: true, level: 3 }).locator('..');
+    await expect(age.getByText(expected.country, { exact: true })).toBeVisible();
+    await expect(age.getByText(expected.age, { exact: true })).toBeVisible();
+    const preview = this.campaignDetailsDialog.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+      .locator('..').locator('..');
+    await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
+    await expect(preview.getByRole('combobox')).toHaveText(`${expected.language} (default)`);
+  }
+
+  async closeCampaignDetails(): Promise<void> {
+    await this.campaignDetailsDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(this.campaignDetailsDialog).toHaveCount(0);
+    await this.expectLoaded();
   }
 
   async discardCampaignDraftFromPreview(): Promise<void> {
