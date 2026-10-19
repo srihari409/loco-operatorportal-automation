@@ -329,7 +329,7 @@ test.describe('Operator Portal Campaign creation', () => {
   test.describe('Scheduled campaign publication', () => {
     test.describe.configure({ retries: 0 });
 
-    test('OP-CAMPAIGN-TC-005 @sanity @campaigns @rewards @mutation Verify operator admin can publish a scheduled LOCO REWARDS Link Account campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
+    test('OP-CAMPAIGN-TC-005 @sanity @campaigns @rewards @mutation @business-smoke Verify operator admin can publish a scheduled LOCO REWARDS Link Account campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
       test.setTimeout(120_000);
       annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-005');
       if (testInfo.config.workers !== 1 || testInfo.project.repeatEach !== 1) {

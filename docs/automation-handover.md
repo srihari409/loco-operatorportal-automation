@@ -156,6 +156,10 @@ Only variable names are documented here:
 
 Configuration loads through dotenv in both Playwright configuration and `env.ts`. Obtain credentials through the team's approved process. Keep `.env`, storage-state contents, and sensitive report artifacts out of shared source and handover materials.
 
+## Business smoke extension
+
+See [business-smoke.md](business-smoke.md) for feature-wise mutation coverage, reused IDs, dev/organization/brand and ownership guards, blocked prerequisites, per-feature commands, exact retained records, and controlled execution results. `@business-smoke` is separate from read-only smoke/sanity/E2E. Blocked Streamer/Drop/Battle entries are FIXME, not passing coverage. The full business suite has not been executed.
+
 ## 6. Test execution commands
 
 The commands below are reference instructions, not actions performed for this documentation task. Run from the repository root.
@@ -178,7 +182,7 @@ Configure the required environment through the team's approved process before br
 | `npm run test:auth` | Direct login spec in `auth-flow` |
 | `npm run test:smoke` | Chromium specs whose titles match `@smoke`, plus setup dependency |
 | `npm run test:smoke -- --headed --workers=1` | Same smoke coverage with a visible browser and one worker |
-| `npm run test:sanity` | Chromium `@sanity` titles excluding `@mutation`; still includes Brand/Reward creation, so automation-safe dev credentials only |
+| `npm run test:sanity` | Chromium `@sanity` titles excluding `@mutation`; read-only validation and unsaved drafts; Brand/Reward creation excluded |
 | `npm run test:campaign:chats` | Only TC-009 with one worker; unsaved chat quantity validation and selection checks, no publication |
 | `npm run test:campaign:stickers` | Only TC-010 with one worker; unsaved sticker quantity validation and mode mismatch checks, no publication |
 | `npm run test:campaign:follow` | Only TC-008 with one worker; unsaved Follow One/Multiple mode checks, no publication |

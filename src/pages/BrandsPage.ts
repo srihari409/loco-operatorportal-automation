@@ -205,7 +205,7 @@ export class BrandsPage {
       .toHaveCSS('background-color', `rgb(${rgb.join(', ')})`);
 
     const ageSection = this.brandDetailsDialog.getByRole('heading', {
-      name: 'Age Restrictions by Country (1)', exact: true, level: 3
+      name: /^(Age Restrictions by Country|Target Audience) \(1\)$/, level: 3
     }).locator('..');
     await expect(ageSection.getByText(expected.country, { exact: true })).toBeVisible();
     await expect(ageSection.getByText(expected.minimumAge, { exact: true })).toBeVisible();

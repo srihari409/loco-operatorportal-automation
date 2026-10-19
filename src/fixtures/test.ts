@@ -1,6 +1,7 @@
 import { request, test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { PortalApiClient } from '../api/PortalApiClient';
 import { env } from '../config/env';
+import { businessSmokeData } from '../config/test-data';
 import { LoginPage } from '../pages/LoginPage';
 import { OperatorPortalPage } from '../pages/OperatorPortalPage';
 import { BrandsPage } from '../pages/BrandsPage';
@@ -9,6 +10,7 @@ import { StreamersPage } from '../pages/StreamersPage';
 import { CampaignsPage } from '../pages/CampaignsPage';
 
 type LocoFixtures = {
+  businessSmokeSafety: void;
   loginPage: LoginPage;
   operatorPortalPage: OperatorPortalPage;
   authenticatedPage: Page;
@@ -20,6 +22,91 @@ type LocoFixtures = {
 };
 
 export const test = base.extend<LocoFixtures>({
+  businessSmokeSafety: [async ({ page }, use, testInfo) => {
+    if (!testInfo.title.includes('@business-smoke')) {
+      await use();
+      return;
+    }
+    testInfo.setTimeout(Math.max(testInfo.timeout, 180_000));
+    expect(new URL(env.baseUrl).origin, 'Business smoke is allowed only on the approved dev origin').toBe(businessSmokeData.origin);
+    expect(testInfo.config.workers, 'Business smoke requires one worker').toBe(1);
+    expect(testInfo.project.repeatEach, 'Business smoke must not repeat mutations').toBe(1);
+    expect(testInfo.project.retries, 'Business smoke requires zero retries').toBe(0);
+    const brands = new BrandsPage(page);
+    await brands.goto();
+    await brands.expectLoaded();
+    const approvedBrand = brands.main.getByRole('heading', {
+      name: businessSmokeData.brandName, exact: true, level: 3
+    });
+    await expect(approvedBrand).toBeVisible({ timeout: 45_000 });
+    let organizationId: unknown;
+    const identityResponse = page.waitForResponse(async response => {
+      const url = new URL(response.url());
+      if (response.request().method() !== 'GET' || url.origin !== businessSmokeData.apiOrigin ||
+        url.pathname !== `/api/v1/operator/${businessSmokeData.operatorId}/me/` || !response.ok()) return false;
+      try {
+        organizationId = (await response.json()).data.operator_organization_id;
+        return true;
+      } catch {
+        return false; // Ignore an interrupted hydration response; require a complete identity.
+      }
+    }, { timeout: 45_000 });
+    await approvedBrand.click();
+    await identityResponse;
+    expect(organizationId).toBe(businessSmokeData.organizationId);
+    await brands.expectBrandContextSelected(businessSmokeData.brandName);
+    const ownedIds = new Set<string>();
+    const captures: Promise<void>[] = [];
+    page.on('response', response => {
+      const url = new URL(response.url());
+      const resource = url.pathname.match(new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/(rewards|campaigns)/$`))?.[1];
+      if (response.request().method() !== 'POST' || response.status() !== 201 ||
+        url.origin !== businessSmokeData.apiOrigin || !resource) return;
+      captures.push((async () => {
+        const data = (await response.json()).data;
+        const id = data?.reward_id ?? data?.campaign_id ?? data?.id;
+        if (typeof id === 'string') ownedIds.add(`${resource}/${id}`);
+      })().catch(() => { /* A missing creation ID cannot authorize a later lifecycle write. */ }));
+    });
+    const violations: string[] = [];
+    // Fail closed before any business-data write if context or destination changes.
+    await page.route('**/api/**', async route => {
+      const request = route.request();
+      if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) {
+        await route.continue();
+        return;
+      }
+      const url = new URL(request.url());
+      const permittedPath = url.pathname.startsWith(`/api/v1/operator/${businessSmokeData.operatorId}/`) ||
+        (request.method() === 'POST' && url.pathname === '/api/v1/operator/');
+      const brandSelected = await page.getByRole('banner', { includeHidden: true }).getByRole('button', {
+        name: `${businessSmokeData.brandName} ${businessSmokeData.brandName} Logo Active Brand`, exact: true, includeHidden: true
+      }).isVisible();
+      await Promise.all(captures);
+      const lifecycleResource = url.pathname.match(new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/((?:rewards|campaigns)/[^/]+)/$`))?.[1];
+      const isRecordPost = request.method() === 'POST' &&
+        new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/(?:rewards|campaigns)/.+`).test(url.pathname);
+      const requiresOwnership = ['PUT', 'PATCH', 'DELETE'].includes(request.method()) || isRecordPost;
+      const ownedDeactivation = !requiresOwnership ||
+        (lifecycleResource !== undefined && ownedIds.has(lifecycleResource));
+      if (![businessSmokeData.origin as string, businessSmokeData.apiOrigin as string].includes(url.origin) || !permittedPath || !brandSelected || !ownedDeactivation) {
+        violations.push(`Blocked ${request.method()} ${url.origin}${url.pathname}: approvedBrand=${brandSelected}, approvedPath=${permittedPath}`);
+        await route.abort('blockedbyclient');
+        return;
+      }
+      await route.continue();
+    });
+    try {
+      await use();
+    } finally {
+      await Promise.all(captures);
+      await testInfo.attach('business-smoke-owned-ids', {
+        body: JSON.stringify([...ownedIds]), contentType: 'application/json'
+      });
+      expect(violations).toEqual([]);
+    }
+  }, { auto: true }],
+
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));
   },

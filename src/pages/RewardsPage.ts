@@ -9,6 +9,8 @@ export type CreateRewardDetails = {
 };
 
 export class RewardsPage {
+  private readonly ownedRewards = new Set<string>();
+
   constructor(private readonly page: Page) {}
 
   get main() {
@@ -166,6 +168,53 @@ export class RewardsPage {
       .getByText('Reward created successfully', { exact: true })).toBeVisible();
     await expect(formIncludingHidden).toHaveCount(0);
     await this.expectLoaded();
+  }
+
+  private rewardCard(name: string) {
+    return this.main.getByRole('heading', { name, exact: true, level: 3 })
+      .locator('xpath=ancestor::div[.//code][1]');
+  }
+
+  async createOwnedReward(data: CreateRewardDetails): Promise<void> {
+    await this.openAddRewardForm();
+    await this.fillCreateRewardDetails(data);
+    await this.expectCreateRewardButtonEnabled();
+    await this.submitCreateReward();
+    await this.expectRewardCreated(data.rewardName, data);
+    // Only this Page Object instance's successfully created record can be changed.
+    this.ownedRewards.add(data.rewardName);
+  }
+
+  async editOwnedRewardValue(name: string, value: string): Promise<void> {
+    if (!this.ownedRewards.has(name)) throw new Error('Reward must be created by this test before editing');
+    const card = this.rewardCard(name);
+    await expect(card).toHaveCount(1);
+    await card.getByRole('button').click();
+    await this.page.getByRole('menu').getByRole('menuitem', { name: /Edit$/ }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Edit Reward', exact: true });
+    await expect(dialog.getByPlaceholder('e.g., Welcome 50 Spins', { exact: true })).toHaveValue(name);
+    await dialog.getByPlaceholder('e.g., 50 Free Spins', { exact: true }).fill(value);
+    await dialog.getByRole('button', { name: 'Update Reward', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(card.getByText(value, { exact: true })).toBeVisible();
+  }
+
+  async deactivateOwnedReward(name: string): Promise<void> {
+    if (!this.ownedRewards.has(name)) throw new Error('Reward must be created by this test before deactivation');
+    const card = this.rewardCard(name);
+    await expect(card).toHaveCount(1);
+    await card.getByRole('button').click();
+    await this.page.getByRole('menu').getByRole('menuitem', { name: 'Deactivate', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Deactivate Reward', exact: true });
+    // Some versions deactivate directly; others require one confirmation.
+    await expect.poll(async () => (await dialog.count()) > 0 || (await card.count()) === 0).toBe(true);
+    if (await dialog.count()) {
+      await dialog.getByRole('button', { name: /^(Deactivate|Confirm|Yes, Deactivate|Deactivate Reward)$/i }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect(card).toHaveCount(0);
+    await this.deactivatedFilter.click();
+    await expect(this.rewardCard(name)).toBeVisible();
   }
 
   async expectRewardCreated(name: string, details?: Pick<CreateRewardDetails, 'rewardValueEnglish' | 'totalSupply' | 'operatorBackendBonusCode'>): Promise<void> {

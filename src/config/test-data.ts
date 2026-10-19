@@ -73,3 +73,13 @@ export const campaignTestData = {
     taskCount: '1 task',
   },
 } as const;
+
+// Non-secret allowlist for intentional business-smoke mutations only.
+export const businessSmokeData = {
+  origin: 'https://operator-dev.loco.com',
+  apiOrigin: 'https://operator-dev.getloconow.com',
+  operatorId: '100414',
+  organizationId: 'SSRJ2Q7SEBC2',
+  brandName: campaignTestData.approved.brandName,
+  rewardLifecycle: { prefix: 'Auto.Reward.Lifecycle', originalValue: '10 Free Spins', updatedValue: '15 Free Spins', supply: 100 },
+} as const;

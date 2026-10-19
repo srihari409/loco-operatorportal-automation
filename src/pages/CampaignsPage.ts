@@ -54,6 +54,7 @@ export type FollowTaskExpected = {
 };
 
 export class CampaignsPage {
+  private readonly ownedBusinessCampaigns = new Set<string>();
   constructor(private readonly page: Page) {}
 
   get main() {
@@ -726,6 +727,36 @@ export class CampaignsPage {
     await expect(notifications.getByText('Campaign created successfully', { exact: true })).toBeVisible();
     await this.expectLoaded();
     return { notification, url: this.page.url() };
+  }
+
+  async publishOwnedQuest(campaignName: string): Promise<void> {
+    await this.publishCampaign(campaignName);
+    this.ownedBusinessCampaigns.add(campaignName);
+  }
+
+  async deactivateOwnedCampaign(campaignName: string): Promise<void> {
+    if (!this.ownedBusinessCampaigns.has(campaignName)) throw new Error('Only a campaign published by this test may be deactivated');
+    const row = this.getCampaignRow(campaignName);
+    await expect(row).toHaveCount(1);
+    await row.getByRole('button').click();
+    await this.page.getByRole('menu').getByRole('menuitem', { name: 'Deactivate', exact: true }).click();
+    const dialog = this.page.getByRole('dialog').filter({
+      has: this.page.getByRole('heading', { name: /^Deactivate Campaign$/i })
+    });
+    await expect.poll(async () => (await dialog.count()) > 0 || (await row.count()) === 0).toBe(true);
+    if (await dialog.count()) {
+      await dialog.getByRole('button', { name: /^(Deactivate|Confirm|Yes, Deactivate|Deactivate Campaign)$/i }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect(row).toHaveCount(0);
+    await this.deactivatedFilter.click();
+    await this.expectCampaignDeactivated(campaignName);
+  }
+
+  async expectCampaignDeactivated(campaignName: string): Promise<void> {
+    const row = this.getCampaignRow(campaignName);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole('cell', { name: /^deactivated$/i })).toBeVisible();
   }
 
   async expectPublishedCampaign(campaignName: string, startValue: string, endValue: string): Promise<void> {
