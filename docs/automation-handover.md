@@ -158,7 +158,11 @@ Configuration loads through dotenv in both Playwright configuration and `env.ts`
 
 ## Business smoke extension
 
-See [business-smoke.md](business-smoke.md) for feature-wise mutation coverage, reused IDs, dev/organization/brand and ownership guards, blocked prerequisites, per-feature commands, exact retained records, and controlled execution results. `@business-smoke` is separate from read-only smoke/sanity/E2E. Blocked Streamer/Drop/Battle entries are FIXME, not passing coverage. The full business suite has not been executed.
+See [business-smoke.md](business-smoke.md) for feature-wise mutation coverage, reused IDs, dev/organization/brand and ownership guards, blocked prerequisites, per-feature commands, exact retained records, and controlled execution results. `@business-smoke` is separate from read-only smoke/sanity/E2E. Streamer/Battle placeholders remain FIXME, not passing coverage; Drop TC-012 now has a validated owned-record lifecycle. The full business suite has not been executed.
+
+Drop business case **OP-CAMPAIGN-TC-012 @business-smoke @mutation @campaigns** passed its complete create → saved-details verification → reload → deactivate → reload flow: **2 passed**, setup plus test. It created **Auto.Campaign.Drop.20261019.163339.84175f9a**, ID **GbXhcT3xQcw1p5SPXlwTBUHQwyE2vUjc**, verified its custom persisted name and **Live** status, then deactivated only that newly-created ID. Final state is **Deactivated**. Exactly one campaign was created. **Big.Scythe943** returned `eligible: true` both before publication and in a final unsaved eligibility-check draft, which was discarded.
+
+Runtime eligibility is mandatory on every run. Exact name/ID ownership checks and the existing dev/operator/organization/brand and captured-ID network guards protect retained records. `New Loco Drop` in Preview remains a documented display discrepancy; the test never treats it as the correct persisted name. `@blocked` was removed only after the complete automated pass, and business-smoke discovery now includes TC-012. Earlier status-assertion and eligibility failures remain historical evidence in [business-smoke.md](business-smoke.md); they are not relabeled as passes. No earlier Drop was changed during this lifecycle run. A failure after publication must report its created ID/state without republishing or performing unverified cleanup.
 
 ## 6. Test execution commands
 

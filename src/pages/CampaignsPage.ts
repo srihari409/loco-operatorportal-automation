@@ -55,6 +55,7 @@ export type FollowTaskExpected = {
 
 export class CampaignsPage {
   private readonly ownedBusinessCampaigns = new Set<string>();
+  private readonly ownedDropIds = new Map<string, string>();
   constructor(private readonly page: Page) {}
 
   get main() {
@@ -727,6 +728,212 @@ export class CampaignsPage {
     await expect(notifications.getByText('Campaign created successfully', { exact: true })).toBeVisible();
     await this.expectLoaded();
     return { notification, url: this.page.url() };
+  }
+
+  // Drop has a separate wizard: no dated schedule and no Quest task panel.
+  async configureDropMechanics(expected: {
+    campaignName: string; rewardName: string; username: string; allocation: number;
+  }): Promise<void> {
+    const name = this.main.getByPlaceholder('e.g., Welcome Drop Campaign', { exact: true });
+    await expect(name).toBeVisible();
+    await name.fill(expected.campaignName);
+    await name.blur();
+    await expect(name).toHaveValue(expected.campaignName);
+    const reward = this.main.getByRole('button').filter({
+      has: this.page.getByRole('heading', { name: expected.rewardName, exact: true })
+    });
+    await expect(reward).toHaveCount(1);
+    await reward.click();
+    const streamer = this.main.getByRole('button').filter({
+      has: this.page.getByText(expected.username, { exact: true })
+    });
+    await expect(streamer).toHaveCount(1);
+    await streamer.click();
+    await expect(streamer.getByRole('checkbox')).toBeChecked();
+    await streamer.getByRole('spinbutton').fill(String(expected.allocation));
+    await this.expectContinueEnabled();
+  }
+
+  async expectDropMechanicsRetained(expected: {
+    campaignName: string; rewardName: string; username: string; allocation: number;
+  }): Promise<void> {
+    await expect(this.main.getByPlaceholder('e.g., Welcome Drop Campaign', { exact: true }))
+      .toHaveValue(expected.campaignName);
+    const streamer = this.main.getByRole('button').filter({
+      has: this.page.getByText(expected.username, { exact: true })
+    });
+    await expect(streamer.getByRole('checkbox')).toBeChecked();
+    await expect(streamer.getByRole('spinbutton')).toHaveValue(String(expected.allocation));
+    // The exact reward heading and checkmark distinguish this from the other visible cards.
+    const reward = this.main.getByRole('button').filter({
+      has: this.page.getByRole('heading', { name: expected.rewardName, exact: true })
+    });
+    await expect(reward).toHaveCount(1);
+    await expect(reward.getByRole('img')).toHaveCount(1);
+    await this.expectContinueEnabled();
+  }
+
+  async continueDropToConfiguration(username: string): Promise<void> {
+    const streamer = this.main.getByRole('button').filter({
+      has: this.page.getByText(username, { exact: true })
+    });
+    await expect(streamer.getByRole('checkbox')).toBeChecked();
+    await expect(this.main.getByText('1 selected', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+    const eligibility = this.page.waitForResponse(r => r.request().method() === 'POST' &&
+      /^\/api\/v1\/operator\/[^/]+\/streamers\/eligibility\/check\/$/.test(new URL(r.url()).pathname),
+    { timeout: 45_000 });
+    await this.main.getByRole('button', { name: 'Continue', exact: true }).click();
+    const response = await eligibility;
+    expect(response.ok()).toBe(true);
+    const result = await response.json();
+    expect(result.status).toBe(true);
+    expect(result.data).toHaveLength(1);
+    console.log('Drop runtime eligibility:', JSON.stringify({ username, eligible: result.data[0].eligible }));
+    expect(result.data[0].eligible, `${username} must currently be eligible; never bypass an existing campaign`).toBe(true);
+    await this.expectConfigurationLoaded();
+    await this.expectDefaultCountryAndAge();
+    await expect(this.main.locator('input[type="datetime-local"]')).toHaveCount(0);
+  }
+
+  async expectDropPreview(expected: {
+    brand: string; rewardName: string; rewardValue: string; allocation: number;
+    country: string; age: string;
+  }): Promise<string> {
+    await this.expectPreviewLoaded();
+    const fields = {
+      Brand: expected.brand, Reward: `${expected.rewardName} (${expected.rewardValue})`,
+      'Campaign Type': 'drop', 'Drop Mode': 'engagement', 'Watch Threshold': '20 minutes',
+      Streamers: '1 selected', 'Total Allocation': `${expected.allocation} / 100`,
+      'Cooldown Period': '7 Days', 'Age Restrictions by Country': `${expected.country} ${expected.age}`,
+      Schedule: 'Always Active'
+    };
+    for (const [label, value] of Object.entries(fields)) {
+      await expect(this.previewSummaryRow(label).getByText(value, { exact: true })).toBeVisible();
+    }
+    // Record the product display discrepancy; never assert the hardcoded name is correct.
+    return (await this.previewSummaryRow('Campaign Name').innerText()).replace(/^Campaign Name\s*/, '').trim();
+  }
+
+  async publishDropCampaign(campaignName: string): Promise<{ notification: string; id: string; status: string }> {
+    if (!/^Auto\.Campaign\.Drop\.[A-Za-z0-9.]+$/.test(campaignName)) {
+      throw new Error('Drop publication requires a unique Auto.Campaign.Drop name');
+    }
+    await this.expectPublishCampaignEnabled();
+    const result = this.page.waitForResponse(response => response.request().method() === 'POST' &&
+      /^\/api\/v1\/operator\/[^/]+\/campaigns\/$/.test(new URL(response.url()).pathname));
+    const confirmation = this.page.getByRole('dialog').filter({
+      has: this.page.getByRole('heading', { name: /campaign.*confirm|confirm.*campaign|publish/i })
+    });
+    const notifications = this.page.getByRole('region', { name: 'Notifications alt+T', exact: true });
+    let responded = false;
+    void result.then(() => { responded = true; }, () => {});
+    // Exactly one Publish click; no retries or fallback publication.
+    await this.main.getByRole('button', { name: 'Publish Campaign', exact: true }).click();
+    await expect.poll(async () => responded || (await confirmation.count()) > 0, { timeout: 30_000 }).toBe(true);
+    if (await confirmation.count()) {
+      await expect(confirmation.getByText(campaignName, { exact: true })).toBeVisible();
+      await confirmation.getByRole('button', { name: /^(confirm|publish campaign|publish)$/i }).click();
+    }
+    const response = await result;
+    expect(response.status()).toBe(201);
+    const body = await response.json();
+    expect(body.success).toBe(true);
+    const record = body.data;
+    const id = record.campaign_id ?? record.id;
+    expect(typeof id).toBe('string');
+    this.ownedDropIds.set(id, campaignName);
+    console.log('Drop creation response:', JSON.stringify({ id, campaignName, status: record.status }));
+    await expect(notifications.getByText('Campaign created successfully', { exact: true })).toBeVisible();
+    await this.expectLoaded();
+    expect(typeof id).toBe('string');
+    return { notification: 'Campaign created successfully', id, status: record.status };
+  }
+
+  async expectSavedDrop(expected: {
+    id: string; campaignName: string; brand: string; rewardName: string; rewardValue: string;
+    username: string; allocation: number; country: string; age: string;
+  }): Promise<void> {
+    // Register before View: dates are omitted for Always Active Drops, and the modal
+    // intentionally has no dated Schedule section. Verify the persisted contract too.
+    const response = this.page.waitForResponse(r => r.request().method() === 'GET' &&
+      new URL(r.url()).pathname.endsWith(`/campaigns/${expected.id}/`));
+    await this.openCampaignDetails(expected.campaignName);
+    const saved = await response;
+    expect(saved.ok()).toBe(true);
+    const body = await saved.json();
+    expect(body.success).toBe(true);
+    const record = body.data;
+    expect(record.id).toBe(expected.id);
+    expect(record.name).toBe(expected.campaignName);
+    expect(record.type).toBe('drop');
+    expect(record.status).toBe('live');
+    expect(record.start_date ?? null, 'Always Active Drop has no start date').toBeNull();
+    expect(record.end_date ?? null, 'Always Active Drop has no end date').toBeNull();
+    expect(record.timezone).toBe('UTC');
+    expect(record.drop_mode).toBe('engagement');
+    expect(record.engagement_threshold_mins).toBe(20);
+    expect(record.cooldown_period).toBe(168);
+    expect(record.drop_allocations).toHaveLength(1);
+    expect(record.drop_allocations[0]).toMatchObject({
+      streamer_username: expected.username, assigned: expected.allocation
+    });
+    const dialog = this.campaignDetailsDialog;
+    const field = (label: string) => dialog.getByText(label, { exact: true }).locator('..');
+    for (const [label, value] of Object.entries({
+      'Campaign Name': expected.campaignName, 'Campaign ID': expected.id, Type: 'Loco Drops',
+      Brand: expected.brand, Reward: `${expected.rewardName} (${expected.rewardValue})`,
+      'Drop Mode': 'Engagement', 'Watch Threshold': '20 minutes', 'Cooldown Period': '168 Hours (7 Days)'
+    })) {
+      await expect(field(label).locator(':scope > p + p')).toHaveText(value);
+    }
+    await expect(field('Status').getByText('Live', { exact: true })).toBeVisible();
+    const allocations = dialog.getByRole('heading', { name: 'Drop Allocations', exact: true }).locator('..');
+    await expect(allocations.getByText(expected.username, { exact: true })).toBeVisible();
+    await expect(allocations.getByText(`${expected.allocation} drops`, { exact: true })).toBeVisible();
+    const age = dialog.getByRole('heading', { name: 'Age Restrictions by Country (1)', exact: true }).locator('..');
+    await expect(age.getByText(expected.country, { exact: true })).toBeVisible();
+    await expect(age.getByText(expected.age, { exact: true })).toBeVisible();
+    await this.closeCampaignDetails();
+  }
+
+  async deactivateOwnedDrop(campaignName: string, id: string): Promise<void> {
+    if (this.ownedDropIds.get(id) !== campaignName) {
+      throw new Error('Only the exact Drop ID and name created by this Page Object instance may be deactivated');
+    }
+    const row = this.getCampaignRow(campaignName);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(id, { exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'Loco Drops', exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'Live', exact: true })).toBeVisible();
+    await row.getByRole('button').click();
+    let responded = false;
+    const result = this.page.waitForResponse(r => r.request().method() === 'DELETE' &&
+      new URL(r.url()).pathname.endsWith(`/campaigns/${id}/`), { timeout: 30_000 })
+      .then(r => { responded = true; return r; }, () => null);
+    await this.page.getByRole('menu').getByRole('menuitem', { name: 'Deactivate', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', {
+      name: 'Are you sure you want to deactivate this Loco Drops?', exact: true
+    });
+    await expect.poll(async () => responded || (await dialog.count()) > 0, { timeout: 30_000 }).toBe(true);
+    if (await dialog.count()) {
+      await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    const response = await result;
+    expect(response, 'Expected one successful deactivation response for the owned Drop ID').not.toBeNull();
+    expect(response!.ok()).toBe(true);
+    await expect(row).toHaveCount(0);
+    await this.deactivatedFilter.click();
+    await this.expectOwnedDropDeactivated(campaignName, id);
+  }
+
+  async expectOwnedDropDeactivated(campaignName: string, id: string): Promise<void> {
+    if (this.ownedDropIds.get(id) !== campaignName) throw new Error('Drop ownership mismatch');
+    await this.expectCampaignDeactivated(campaignName);
+    const row = this.getCampaignRow(campaignName);
+    await expect(row.getByText(id, { exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'Loco Drops', exact: true })).toBeVisible();
   }
 
   async publishOwnedQuest(campaignName: string): Promise<void> {
