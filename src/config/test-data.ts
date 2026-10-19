@@ -30,6 +30,7 @@ export const campaignTestData = {
 
   scenarios: {
     draftNames: {
+      portalE2e: 'Auto.Campaign.E2E.Inspection',
       watch: 'Auto.Campaign.Watch.Inspection',
       follow: 'Auto.Campaign.Follow.Inspection',
       chats: 'Auto.Campaign.Chats.Inspection',

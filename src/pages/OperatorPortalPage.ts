@@ -19,6 +19,20 @@ export class OperatorPortalPage {
     await expect(this.page.locator('body')).toContainText(/overview|brand|reward|streamer|campaign|team|loco play/i);
   }
 
+  async expectOverviewLoaded(): Promise<void> {
+    await this.expectShellVisible();
+    await expect(this.page).toHaveURL(/\/dashboard\/?(?:[?#].*)?$/);
+    await expect(this.page.getByRole('banner').getByRole('heading', {
+      name: 'Overview', exact: true, level: 1
+    })).toBeVisible();
+    await expect(this.page.getByRole('navigation').getByRole('link', {
+      name: 'Overview', exact: true
+    })).toBeVisible();
+    const main = this.page.getByRole('main');
+    await expect(main).toBeVisible();
+    await expect(main.getByText('Loading...', { exact: true })).toBeHidden();
+  }
+
   async expectAnyCoreNavigationVisible(): Promise<void> {
     const navigationItems = CORE_NAVIGATION_PATTERNS.map((pattern) => this.navigationItem(pattern));
 
