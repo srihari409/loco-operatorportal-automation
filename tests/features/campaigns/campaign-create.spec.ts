@@ -39,11 +39,11 @@ test.describe('Operator Portal Campaign creation', () => {
     await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
-    await campaignsPage.expectEmptyState();
+    const listingBaseline = await campaignsPage.captureListingState();
     await campaignsPage.openNewCampaign();
     await campaignsPage.selectCampaignType('LOCO REWARDS');
     await campaignsPage.continueFromCampaignType();
-    await campaignsPage.configureLinkAccountTask(campaignName, 'Auto.Reward.20261018.151318');
+    await campaignsPage.configureLinkAccountTask(campaignName, 'Auto.Reward.LinkAccount.001');
     await campaignsPage.expectTaskConfigured();
     await campaignsPage.continueToConfiguration();
     await campaignsPage.expectConfigurationLoaded();
@@ -55,7 +55,7 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectConfigurationContinueDisabled();
     await campaignsPage.returnFromConfigurationToListing();
     await campaignsPage.expectCampaignAbsent(campaignName);
-    await campaignsPage.expectEmptyState();
+    await campaignsPage.expectListingUnchanged(listingBaseline);
   });
 
   test('OP-CAMPAIGN-TC-002 @sanity @campaigns @rewards Verify LOCO REWARDS Mechanics controls without creating a campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
@@ -63,7 +63,7 @@ test.describe('Operator Portal Campaign creation', () => {
     await brandsPage.selectBrandContext('Auto.Brand.20261012.230024');
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
-    await campaignsPage.expectEmptyState();
+    const listingBaseline = await campaignsPage.captureListingState();
     await campaignsPage.openNewCampaign();
     await campaignsPage.selectCampaignType('LOCO REWARDS');
     await campaignsPage.expectContinueEnabled();
@@ -71,8 +71,8 @@ test.describe('Operator Portal Campaign creation', () => {
     await campaignsPage.expectRewardsMechanicsLoaded();
 
     await campaignsPage.selectQuestType('Link Account');
-    await campaignsPage.expectRewardAvailable('Auto.Reward.20261018.151318', {
-      value: '10 Free Spins', bonusCode: 'AUTO_FS_20261018151318', usage: '0/100'
+    await campaignsPage.expectRewardAvailable('Auto.Reward.LinkAccount.001', {
+      value: '10 Free Spins', bonusCode: 'LOCO_NEW_ACCOUNT', usage: '0/100'
     });
     await campaignsPage.selectQuestType('Watch X Minutes');
     await campaignsPage.expectDurationOptions();
@@ -92,21 +92,25 @@ test.describe('Operator Portal Campaign creation', () => {
     }
 
     await campaignsPage.expectMechanicsContinueDisabled();
+    const campaignName = `Auto.Campaign.Mechanics.${new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15)}`;
+    await campaignsPage.configureLinkAccountTask(campaignName, 'Auto.Reward.LinkAccount.001');
+    await campaignsPage.expectRewardSelected('Auto.Reward.LinkAccount.001');
     await campaignsPage.backToCampaignTypeSelection();
     await campaignsPage.backToCampaigns();
-    await campaignsPage.expectEmptyState();
+    await campaignsPage.expectCampaignAbsent(campaignName);
+    await campaignsPage.expectListingUnchanged(listingBaseline);
   });
   test('OP-CAMPAIGN-TC-004 @sanity @campaigns @rewards Verify LOCO REWARDS Preview summary without publishing a campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-004');
     const brand = 'Auto.Brand.20261012.230024';
-    const rewardName = 'Auto.Reward.20261018.151318';
+    const rewardName = 'Auto.Reward.LinkAccount.001';
     const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15);
     const campaignName = `Auto.Campaign.Preview.${timestamp}`;
 
     await brandsPage.selectBrandContext(brand);
     await campaignsPage.goto();
     await campaignsPage.expectLoaded();
-    await campaignsPage.expectEmptyState();
+    const listingBaseline = await campaignsPage.captureListingState();
     await campaignsPage.openNewCampaign();
     await campaignsPage.selectCampaignType('LOCO REWARDS');
     await campaignsPage.continueFromCampaignType();
@@ -132,8 +136,60 @@ test.describe('Operator Portal Campaign creation', () => {
     });
     await campaignsPage.expectPublishCampaignEnabled();
     await campaignsPage.discardCampaignDraftFromPreview();
-    await campaignsPage.expectActiveCampaignsZero();
-    await campaignsPage.expectEmptyState();
+    await campaignsPage.expectListingUnchanged(listingBaseline);
     await campaignsPage.expectCampaignAbsent(campaignName);
+  });
+  test.describe('Scheduled campaign publication', () => {
+    test.describe.configure({ retries: 0 });
+
+    test('OP-CAMPAIGN-TC-005 @sanity @campaigns @rewards @mutation Verify operator admin can publish a scheduled LOCO REWARDS Link Account campaign', async ({ brandsPage, campaignsPage }, testInfo) => {
+      test.setTimeout(120_000);
+      annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-005');
+      if (testInfo.config.workers !== 1 || testInfo.project.repeatEach !== 1) {
+        throw new Error('TC-005 requires one worker and one execution. Use npm run test:campaign:publish only for an intentional authorized publication.');
+      }
+      const brand = 'Auto.Brand.20261012.230024';
+      const rewardName = 'Auto.Reward.LinkAccount.001';
+      const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15);
+      const campaignName = `Auto.Campaign.LinkAccount.${timestamp}`;
+      console.log('Campaign publication name:', campaignName);
+      await brandsPage.selectBrandContext(brand);
+      await brandsPage.expectBrandContextSelected(brand);
+      await campaignsPage.goto();
+      await campaignsPage.expectLoaded();
+      await campaignsPage.expectCampaignAbsent(campaignName);
+      await campaignsPage.openNewCampaign();
+      await campaignsPage.selectCampaignType('LOCO REWARDS');
+      await campaignsPage.continueFromCampaignType();
+      await campaignsPage.selectQuestType('Link Account');
+      await campaignsPage.expectRewardAvailable(rewardName, {
+        value: '10 Free Spins', bonusCode: 'LOCO_NEW_ACCOUNT', usage: '0/100'
+      });
+      await campaignsPage.configureLinkAccountTask(campaignName, rewardName);
+      await campaignsPage.expectRewardSelected(rewardName);
+      await campaignsPage.expectTaskConfigured();
+      await campaignsPage.continueToConfiguration();
+      await campaignsPage.expectDefaultCountryAndAge();
+      await campaignsPage.expectDefaultTimezone();
+      const start = new Date(Math.ceil((Date.now() + 24 * 60 * 60_000) / 60_000) * 60_000);
+      const end = new Date(start.getTime() + 7 * 24 * 60 * 60_000);
+      const startValue = start.toISOString().slice(0, 16);
+      const endValue = end.toISOString().slice(0, 16);
+      console.log('Campaign schedule:', JSON.stringify({ startValue, endValue }));
+      await campaignsPage.fillDynamicSchedule(startValue, endValue);
+      await campaignsPage.continueToPreview();
+      await campaignsPage.expectPreviewSummary({
+        brand, campaignName, campaignType: 'quest', tasks: '1 task', questType: 'Link Account',
+        rewardName, streamers: '0 selected', ageRestrictions: 'Turkey 18+',
+        startValue, endValue, rewardValue: '10 Free Spins'
+      });
+      const result = await campaignsPage.publishCampaign(campaignName);
+      await testInfo.attach('campaign-publication-result', {
+        body: JSON.stringify({ campaignName, startValue, endValue, ...result }), contentType: 'application/json'
+      });
+      await campaignsPage.expectPublishedCampaign(campaignName, startValue, endValue);
+      await brandsPage.expectBrandContextSelected(brand);
+      await campaignsPage.expectPublishedCampaignPersists(campaignName, startValue, endValue);
+    });
   });
 });

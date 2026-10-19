@@ -164,11 +164,23 @@ export class CampaignsPage {
     await this.questTypeCard(type).click();
   }
 
-  async expectRewardAvailable(rewardName: string, details?: { value: string; bonusCode: string; usage: string }): Promise<void> {
-    await expect(this.taskPanel.getByPlaceholder('Search rewards', { exact: true })).toBeVisible();
-    const card = this.taskPanel.getByRole('button').filter({
+  private rewardCard(rewardName: string) {
+    return this.taskPanel.getByRole('button').filter({
       has: this.page.getByRole('heading', { name: rewardName, exact: true, level: 4 })
     });
+  }
+
+  async expectRewardSelected(rewardName: string): Promise<void> {
+    const card = this.rewardCard(rewardName);
+    await expect(card).toHaveCount(1);
+    // The inspected selected card renders a direct checkmark SVG, with no ARIA selected state.
+    await expect(card.locator(':scope > svg')).toHaveCount(1);
+    await this.expectTaskConfigured();
+  }
+
+  async expectRewardAvailable(rewardName: string, details?: { value: string; bonusCode: string; usage: string }): Promise<void> {
+    await expect(this.taskPanel.getByPlaceholder('Search rewards', { exact: true })).toBeVisible();
+    const card = this.rewardCard(rewardName);
     await expect(card).toHaveCount(1);
     await expect(card).toBeVisible();
     if (details) {
@@ -224,10 +236,8 @@ export class CampaignsPage {
   async configureLinkAccountTask(campaignName: string, rewardName: string): Promise<void> {
     await this.fillCampaignName(campaignName);
     await this.selectQuestType('Link Account');
-    await this.taskPanel.getByRole('button').filter({
-      has: this.page.getByRole('heading', { name: rewardName, exact: true, level: 4 })
-    }).click();
-    await this.expectTaskConfigured();
+    await this.rewardCard(rewardName).click();
+    await this.expectRewardSelected(rewardName);
   }
 
   async expectTaskConfigured(): Promise<void> {
@@ -404,6 +414,73 @@ export class CampaignsPage {
     await expect(publish).toBeEnabled();
   }
 
+  async publishCampaign(campaignName: string): Promise<{ notification: string; url: string }> {
+    if (!/^Auto\.Campaign\.LinkAccount\.\d{8}\.\d{6}$/.test(campaignName)) {
+      throw new Error('Publication requires an Auto.Campaign.LinkAccount.YYYYMMDD.HHMMSS name.');
+    }
+    await expect(this.previewSummaryRow('Campaign Name').getByText(campaignName, { exact: true })).toBeVisible();
+    await this.expectPublishCampaignEnabled();
+    const notifications = this.page.getByRole('region', { name: 'Notifications alt+T', exact: true });
+    const confirmation = this.page.getByRole('dialog').filter({
+      has: this.page.getByRole('heading', { name: /campaign.*confirm|confirm.*campaign|publish/i })
+    });
+    // This is the only Publish click. Never retry submission after a failed verification.
+    await this.main.getByRole('button', { name: 'Publish Campaign', exact: true }).click();
+    await expect.poll(async () => (await confirmation.count()) > 0 ||
+      /campaign|success|error|failed/i.test(await notifications.innerText()) ||
+      !this.page.url().includes('/campaigns/new/')).toBe(true);
+    if (await confirmation.count()) {
+      await expect(confirmation.getByText(campaignName, { exact: true })).toBeVisible();
+      await confirmation.getByRole('button', { name: /^(confirm|publish campaign|publish)$/i }).click();
+      await expect(confirmation).toHaveCount(0);
+    }
+    await expect(notifications.getByRole('listitem')).not.toHaveCount(0);
+    const notification = (await notifications.innerText()).trim();
+    console.log('Publication result:', JSON.stringify({ campaignName, notification, url: this.page.url() }));
+    await expect(notifications.getByText('Campaign created successfully', { exact: true })).toBeVisible();
+    await this.expectLoaded();
+    return { notification, url: this.page.url() };
+  }
+
+  async expectPublishedCampaign(campaignName: string, startValue: string, endValue: string): Promise<void> {
+    const row = this.main.getByRole('table').getByRole('row').filter({
+      has: this.page.getByText(campaignName, { exact: true })
+    });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(campaignName, { exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'Loco Rewards', exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'scheduled', exact: true })).toBeVisible();
+
+    // Listing has Last Modified, not schedule. Inspect only the exact record's read-only View.
+    await row.getByRole('button').click();
+    const menu = this.page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'View', exact: true })).toBeVisible();
+    console.log('Available campaign actions:', await menu.getByRole('menuitem').allTextContents());
+    await menu.getByRole('menuitem', { name: 'View', exact: true }).click();
+    const details = this.page.getByRole('dialog', { name: 'Campaign Details', exact: true });
+    const field = (label: string) => details.getByText(label, { exact: true }).locator('..');
+    await expect(field('Campaign Name').locator('p').last()).toHaveText(campaignName);
+    await expect(field('Type').locator('p').last()).toHaveText('Loco Rewards');
+    await expect(field('Status').getByText('Scheduled', { exact: true })).toBeVisible();
+    const format = (value: string) => {
+      const [year, month, day] = value.slice(0, 10).split('-');
+      return `${day}/${month}/${year}, ${value.slice(11, 16)}:00 (UTC+00:00 - Coordinated Universal Time)`;
+    };
+    await expect(field('Start Time').locator('p').last()).toHaveText(format(startValue));
+    await expect(field('End Time').locator('p').last()).toHaveText(format(endValue));
+    await expect(field('Timezone').locator('p').last()).toHaveText('UTC+00:00 - Coordinated Universal Time');
+    await expect(field('Quest Type').locator('p').last()).toHaveText('Link Account');
+    await details.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(details).toHaveCount(0);
+    await this.expectLoaded();
+  }
+
+  async expectPublishedCampaignPersists(campaignName: string, startValue: string, endValue: string): Promise<void> {
+    await this.page.reload();
+    await this.expectLoaded();
+    await this.expectPublishedCampaign(campaignName, startValue, endValue);
+  }
+
   async discardCampaignDraftFromPreview(): Promise<void> {
     await expect(this.previewSection).toBeVisible();
     await this.main.getByRole('button', { name: 'Back', exact: true }).click();
@@ -419,6 +496,21 @@ export class CampaignsPage {
   async expectCampaignAbsent(name: string): Promise<void> {
     await this.expectLoaded();
     await expect(this.main.getByRole('heading', { name, exact: true })).toHaveCount(0);
+    await expect(this.main.getByText(name, { exact: true })).toHaveCount(0);
+  }
+
+  async captureListingState(): Promise<{ rowCount: number; activeCount: string }> {
+    await this.expectLoaded();
+    return {
+      rowCount: await this.main.getByRole('table').getByRole('row').count(),
+      activeCount: await this.main.getByRole('heading', { name: /^\d+$/, level: 2 }).innerText()
+    };
+  }
+
+  async expectListingUnchanged(baseline: { rowCount: number; activeCount: string }): Promise<void> {
+    await this.expectLoaded();
+    await expect(this.main.getByRole('table').getByRole('row')).toHaveCount(baseline.rowCount);
+    await expect(this.main.getByRole('heading', { name: /^\d+$/, level: 2 })).toHaveText(baseline.activeCount);
   }
 
   async backToCampaigns(): Promise<void> {
