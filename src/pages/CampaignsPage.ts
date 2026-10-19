@@ -40,6 +40,8 @@ export type WatchTaskExpected = WatchPreviewExpected & {
   username: string;
   rewardName: string;
 };
+export type ChatPreviewExpected = { quantity: number; username?: string; rewardValue: string };
+export type ChatTaskExpected = ChatPreviewExpected & { username: string; rewardName: string };
 export type StreamerMode = 'One Streamer' | 'Multiple Streamers';
 export type FollowPreviewExpected = { username?: string; rewardValue?: string };
 export type FollowTaskExpected = {
@@ -400,6 +402,48 @@ export class CampaignsPage {
     if (expected.rewardValue) {
       await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
     }
+  }
+
+  async fillChatQuantity(value: number | string): Promise<void> {
+    const input = this.taskPanel.getByPlaceholder('e.g. 1-1000', { exact: true });
+    await input.fill(String(value));
+    await input.press('Tab');
+    await expect(input).toHaveValue(String(value));
+  }
+
+  async expectChatQuantityConstraints(): Promise<void> {
+    await this.expectQuantityInput('Quantity of chat');
+    await expect(this.taskPanel.getByPlaceholder('e.g. 1-1000', { exact: true })).toHaveAttribute('type', 'number');
+  }
+
+  async expectChatQuantityError(): Promise<void> {
+    await expect(this.taskPanel.getByText('Please enter valid value (1-1000)', { exact: true })).toBeVisible();
+  }
+
+  async expectChatTaskUnconfigured(): Promise<void> {
+    await expect(this.main.getByText('0 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectMechanicsContinueDisabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+  }
+
+  async expectChatTaskConfigured(expected: ChatTaskExpected): Promise<void> {
+    await expect(this.taskPanel.getByPlaceholder('e.g. 1-1000', { exact: true })).toHaveValue(String(expected.quantity));
+    await expect(this.taskPanel.getByText('Please enter valid value (1-1000)', { exact: true })).not.toBeVisible();
+    await this.expectFollowStreamerSelected(expected.username, 'One Streamer');
+    await expect(this.rewardCard(expected.rewardName).locator(':scope > svg')).toHaveCount(1);
+    await expect(this.main.getByText('1 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+    await expect(this.main.getByRole('button', { name: 'Add Task', exact: true })).toBeEnabled();
+    await expect(this.questTypeCard('Link Account')).toBeDisabled();
+    await this.expectChatLivePreview(expected);
+  }
+
+  async expectChatLivePreview(expected: ChatPreviewExpected): Promise<void> {
+    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+      .locator('..').locator('..');
+    await expect(preview.getByText(expected.username ? `Chat with ${expected.username}` : 'Chat with all streamers from the list', { exact: true })).toBeVisible();
+    await expect(preview.getByText(`0/${expected.quantity}`, { exact: true })).toBeVisible();
+    await expect(preview.getByText(expected.rewardValue, { exact: true })).toBeVisible();
   }
 
   async expectCampaignDataRowCount(count: number): Promise<void> {
