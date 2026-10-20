@@ -824,9 +824,10 @@ worker, zero retries and no repetitions. Use `--grep-invert @mutation` for
 read-only regression selection.
 
 Shared Quest publication and ID-guarded lifecycle methods are separate from the
-existing Link Account helpers. Future Follow, chat, and sticker publication tests
-can reuse these lifecycle operations while keeping their existing, distinct
-mechanics assertions. No publication coverage for those three types is claimed.
+existing Link Account helpers. Follow, chat, and sticker publication tests
+reuse these lifecycle operations while keeping their existing, distinct
+mechanics assertions. The passing Follow/chat/sticker lifecycle results are
+recorded in the extension section below.
 
 ### Controlled execution evidence — 20 October 2026
 
@@ -921,3 +922,69 @@ Discovery includes TC-006 and TC-014 plus authentication setup. Because TC-014 i
 `@mutation`, broad regression execution is not read-only and requires intentional
 authorization plus the existing one-worker/zero-retry guards. This milestone used
 discovery only after the isolated passing run, not full regression execution.
+
+## Follow, chat and sticker Quest regression lifecycles
+
+The parameterized cases in
+`tests/features/campaigns/campaign-quest-lifecycle-regression.spec.ts` extend the
+passing Watch pattern without changing TC-014 or the read-only mechanics specs:
+
+| ID | Quest type | Valid configuration |
+|---|---|---|
+| OP-CAMPAIGN-TC-015 | Follow Streamers | One Streamer, Big.Scythe943 |
+| OP-CAMPAIGN-TC-016 | Send chats on stream | One Streamer, Big.Scythe943, quantity 5 |
+| OP-CAMPAIGN-TC-017 | Send stickers on stream | One Streamer, Big.Scythe943, quantity 5 |
+
+All carry `@regression @campaigns @mutation`. Each independent run checks the
+approved dev organization/brand, exact general reward and current eligibility,
+then uses a unique timestamp/random-suffix name. It configures Turkey 18+,
+English and UTC, starting at least 24 hours ahead and ending seven days later.
+Each publishes once, verifies exact saved details before and after reload, and
+deactivates only its own captured ID. The deactivated record remains retained.
+Post-deactivation status and eligibility are checked; eligibility-only drafts are
+discarded with unchanged listing baselines.
+
+The Page Object shares saved Quest identity, schedule, status, targeting and
+streamer assertions; Watch retains its existing wrapper. Existing Follow/chat/
+sticker Live Preview helpers accept an optional scope so the same assertions
+apply to Mechanics, Preview and the saved-details dialog. Quantity is verified
+from the persisted task and exact Preview progress for chat/sticker quests.
+Exact reward-card/streamer selectors, task configuration, publication and
+ID-ownership/deactivation helpers are reused.
+
+Execution is deliberately sequential: run one exact ID with `--workers=1
+--retries=0 --repeat-each=1`. Stop before the next publication if a post-publication
+check fails; inspect only the same immutable ID and never retry creation or
+implicitly clean up. Unvalidated IDs remain excluded from `test:regression` until
+their complete lifecycle passes. This extension does not authorize a full
+regression/business-smoke run or any Streamer creation test.
+
+### Individual execution results — 20 October 2026
+
+Each complete lifecycle below passed individually with authentication setup
+(**2 passed per successful command**), one worker, zero retries and one repetition.
+Exactly one campaign was published per case. All three reported
+`Campaign created successfully`, were scheduled with a future start, passed saved
+details after reload, and were retained Deactivated after own-ID cleanup/reload.
+Big.Scythe943 returned `eligible:true` before and after every successful lifecycle.
+
+| Test | Campaign name | Created campaign ID | Final status | UTC start → end |
+|---|---|---|---|---|
+| TC-015 | `Auto.Campaign.Follow.20261020.025928.7a779749` | `m1xYEYgFpBGJrEIpDjNOTRB7Hg0ehA5i` | Deactivated | 21 Oct 2026 03:00 → 28 Oct 2026 03:00 |
+| TC-016 | `Auto.Campaign.Chats.20261020.030415.ae5acc9d` | `UsRHhdxSUUg1fcxTFRwSeNNn0iz6HtYf` | Deactivated | 21 Oct 2026 03:05 → 28 Oct 2026 03:05 |
+| TC-017 | `Auto.Campaign.Stickers.20261020.030739.54b8ccc3` | `Sd88YYowOl1vwPAN23pLZHHVEH4u5rkJ` | Deactivated | 21 Oct 2026 03:08 → 28 Oct 2026 03:08 |
+
+TC-016 initially stopped in the environment guard when Brands navigation timed
+out waiting for the `load` event. Its trace showed HTTP 200 for the document and
+zero campaign POST requests. No creation had been attempted; an isolated fresh
+run then passed completely. No failed publication was retried and no campaign
+was duplicated. No shared fixture, existing campaign, Streamer request or `.env`
+value was modified.
+
+After each passing lifecycle, its temporary routine-regression exclusion was
+removed. Final regression discovery includes TC-006 and TC-014 through TC-017,
+plus authentication setup. This was discovery only: neither the full regression
+suite nor the business-smoke suite was executed. TC-015/016/017 are now validated
+mutation coverage; they must still run only intentionally in the guarded dev
+organization with one worker and zero retries. Read-only regression selection
+must exclude `@mutation`.

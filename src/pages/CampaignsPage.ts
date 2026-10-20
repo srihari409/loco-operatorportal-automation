@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 export type CampaignType = 'LOCO REWARDS' | 'LOCO DROPS' | 'LOCO BATTLES';
 export type CampaignPrerequisiteAction = 'Add Streamers' | 'Add Rewards';
@@ -322,8 +322,8 @@ export class CampaignsPage {
     await this.expectWatchLivePreview(expected);
   }
 
-  async expectWatchLivePreview(expected: WatchPreviewExpected): Promise<void> {
-    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+  async expectWatchLivePreview(expected: WatchPreviewExpected, within: Locator = this.main): Promise<void> {
+    const preview = within.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
       .locator('..').locator('..');
     const description = expected.username
       ? `Watch ${expected.username}'s stream for ${expected.minutes} minutes`
@@ -400,8 +400,8 @@ export class CampaignsPage {
     await this.expectFollowLivePreview(expected);
   }
 
-  async expectFollowLivePreview(expected: FollowPreviewExpected): Promise<void> {
-    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+  async expectFollowLivePreview(expected: FollowPreviewExpected, within: Locator = this.main): Promise<void> {
+    const preview = within.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
       .locator('..').locator('..');
     await expect(preview.getByText(expected.username ? `Follow ${expected.username}` : 'Follow all streamers from the list', { exact: true })).toBeVisible();
     if (expected.rewardValue) {
@@ -443,8 +443,8 @@ export class CampaignsPage {
     await this.expectChatLivePreview(expected);
   }
 
-  async expectChatLivePreview(expected: ChatPreviewExpected): Promise<void> {
-    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+  async expectChatLivePreview(expected: ChatPreviewExpected, within: Locator = this.main): Promise<void> {
+    const preview = within.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
       .locator('..').locator('..');
     await expect(preview.getByText(expected.username ? `Chat with ${expected.username}` : 'Chat with all streamers from the list', { exact: true })).toBeVisible();
     await expect(preview.getByText(`0/${expected.quantity}`, { exact: true })).toBeVisible();
@@ -471,8 +471,8 @@ export class CampaignsPage {
     await this.expectStickerLivePreview(expected);
   }
 
-  async expectStickerLivePreview(expected: StickerPreviewExpected): Promise<void> {
-    const preview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+  async expectStickerLivePreview(expected: StickerPreviewExpected, within: Locator = this.main): Promise<void> {
+    const preview = within.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
       .locator('..').locator('..');
     const instruction = expected.username
       ? expected.quantity === 1 ? `Send a sticker to ${expected.username}` : `Send ${expected.quantity} stickers to ${expected.username}`
@@ -982,6 +982,12 @@ export class CampaignsPage {
   async expectSavedWatchQuest(expected: ExpectedCampaignDetails & {
     id: string; username: string; minutes: number; startValue: string; endValue: string;
   }): Promise<void> {
+    await this.expectSavedStreamerQuest(expected);
+  }
+
+  async expectSavedStreamerQuest(expected: ExpectedCampaignDetails & {
+    id: string; username: string; minutes?: number; quantity?: number; startValue: string; endValue: string;
+  }): Promise<void> {
     const row = this.getCampaignRow(expected.campaignName);
     await expect(row.getByText(expected.id, { exact: true })).toBeVisible();
     const status = await this.expectCampaignRow(expected.campaignName, { type: expected.type });
@@ -997,17 +1003,29 @@ export class CampaignsPage {
     expect(record.type).toBe('quest');
     expect(record.status).toBe('scheduled');
     expect(record.tasks).toHaveLength(1);
-    expect(record.tasks[0]).toMatchObject({ quest_type: 'watch_minutes', quest_watch_duration_mins: expected.minutes });
+    if (expected.questType === 'Watch X Minutes') {
+      expect(record.tasks[0]).toMatchObject({ quest_type: 'watch_minutes', quest_watch_duration_mins: expected.minutes });
+    } else if (expected.questType !== 'Follow Streamers') {
+      expect(record.tasks[0].quantity).toBe(expected.quantity);
+    }
     expect(record.tasks[0].quest_streamers).toHaveLength(1);
     expect(record.tasks[0].quest_streamers[0].streamer_username).toBe(expected.username);
     expect(new Date(record.start_date).toISOString()).toBe(new Date(`${expected.startValue}:00Z`).toISOString());
     expect(new Date(record.end_date).toISOString()).toBe(new Date(`${expected.endValue}:00Z`).toISOString());
     expect(record.timezone).toBe('UTC');
     await this.expectCampaignDetails(expected, status);
-    const preview = this.campaignDetailsDialog.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
-      .locator('..').locator('..');
-    await expect(preview.getByText(`Watch ${expected.username}'s stream for ${expected.minutes} minutes`, { exact: true })).toBeVisible();
-    await expect(preview.getByText(`0/${expected.minutes} min`, { exact: true })).toBeVisible();
+    const preview = { username: expected.username, rewardValue: expected.rewardValue };
+    if (expected.questType === 'Watch X Minutes') {
+      await this.expectWatchLivePreview({ ...preview, minutes: expected.minutes! }, this.campaignDetailsDialog);
+    } else if (expected.questType === 'Follow Streamers') {
+      await this.expectFollowLivePreview(preview, this.campaignDetailsDialog);
+    } else if (expected.questType === 'Send chats on stream') {
+      await this.expectChatLivePreview({ ...preview, quantity: expected.quantity! }, this.campaignDetailsDialog);
+    } else if (expected.questType === 'Send stickers on stream') {
+      await this.expectStickerLivePreview({ ...preview, quantity: expected.quantity! }, this.campaignDetailsDialog);
+    } else {
+      throw new Error('Unsupported streamer Quest type');
+    }
     await this.closeCampaignDetails();
   }
 
