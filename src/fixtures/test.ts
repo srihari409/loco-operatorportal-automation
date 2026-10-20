@@ -23,7 +23,8 @@ type LocoFixtures = {
 
 export const test = base.extend<LocoFixtures>({
   businessSmokeSafety: [async ({ page }, use, testInfo) => {
-    if (!testInfo.title.includes('@business-smoke')) {
+    const guardedQuestRegression = ['@regression', '@campaigns', '@mutation'].every(tag => testInfo.title.includes(tag));
+    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression) {
       await use();
       return;
     }

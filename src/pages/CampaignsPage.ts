@@ -56,6 +56,7 @@ export type FollowTaskExpected = {
 export class CampaignsPage {
   private readonly ownedBusinessCampaigns = new Set<string>();
   private readonly ownedDropIds = new Map<string, string>();
+  private readonly ownedQuestIds = new Map<string, string>();
   constructor(private readonly page: Page) {}
 
   get main() {
@@ -934,6 +935,106 @@ export class CampaignsPage {
     const row = this.getCampaignRow(campaignName);
     await expect(row.getByText(id, { exact: true })).toBeVisible();
     await expect(row.getByRole('cell', { name: 'Loco Drops', exact: true })).toBeVisible();
+  }
+
+  async continueConfiguredQuestToConfiguration(): Promise<void> {
+    await expect(this.main.getByText('1 of 1 task configured', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+    await this.main.getByRole('button', { name: 'Continue', exact: true }).click();
+    await this.expectConfigurationLoaded();
+  }
+
+  async publishOwnedQuestOnce(campaignName: string): Promise<{ id: string; status: string; notification: string }> {
+    if (!/^Auto\.Campaign\.(Watch|Follow|Chats|Stickers)\.\d{8}\.\d{6}\.[a-f0-9]{8}$/.test(campaignName)) {
+      throw new Error('A unique automation Quest name is required');
+    }
+    await expect(this.previewSummaryRow('Campaign Name').getByText(campaignName, { exact: true })).toBeVisible();
+    await this.expectPublishCampaignEnabled();
+    const result = this.page.waitForResponse(r => r.request().method() === 'POST' &&
+      /^\/api\/v1\/operator\/[^/]+\/campaigns\/$/.test(new URL(r.url()).pathname), { timeout: 45_000 });
+    const confirmation = this.page.getByRole('dialog').filter({
+      has: this.page.getByRole('heading', { name: /campaign.*confirm|confirm.*campaign|publish/i })
+    });
+    let responded = false;
+    void result.then(() => { responded = true; }, () => {});
+    await this.main.getByRole('button', { name: 'Publish Campaign', exact: true }).click();
+    await expect.poll(async () => responded || await confirmation.count() > 0, { timeout: 45_000 }).toBe(true);
+    if (await confirmation.count()) {
+      await expect(confirmation.getByText(campaignName, { exact: true })).toBeVisible();
+      await confirmation.getByRole('button', { name: /^(confirm|publish campaign|publish)$/i }).click();
+    }
+    const response = await result;
+    const body = await response.json();
+    const id = body.data?.campaign_id ?? body.data?.id;
+    // Capture ownership before any later UI assertion can fail.
+    if (response.status() === 201 && typeof id === 'string') this.ownedQuestIds.set(id, campaignName);
+    console.log('Quest publication:', JSON.stringify({ campaignName, id, status: body.data?.status }));
+    expect(response.status()).toBe(201);
+    expect(body.success).toBe(true);
+    expect(typeof id).toBe('string');
+    const notification = 'Campaign created successfully';
+    await expect(this.page.getByRole('region', { name: 'Notifications alt+T', exact: true })
+      .getByText(notification, { exact: true })).toBeVisible();
+    await this.expectLoaded();
+    return { id, status: body.data.status, notification };
+  }
+
+  async expectSavedWatchQuest(expected: ExpectedCampaignDetails & {
+    id: string; username: string; minutes: number; startValue: string; endValue: string;
+  }): Promise<void> {
+    const row = this.getCampaignRow(expected.campaignName);
+    await expect(row.getByText(expected.id, { exact: true })).toBeVisible();
+    const status = await this.expectCampaignRow(expected.campaignName, { type: expected.type });
+    expect(status.toLowerCase()).toBe('scheduled');
+    const response = this.page.waitForResponse(r => r.request().method() === 'GET' &&
+      new URL(r.url()).pathname.endsWith(`/campaigns/${expected.id}/`));
+    await this.openCampaignDetails(expected.campaignName);
+    const saved = await response;
+    expect(saved.ok()).toBe(true);
+    const record = (await saved.json()).data;
+    expect(record.id).toBe(expected.id);
+    expect(record.name).toBe(expected.campaignName);
+    expect(record.type).toBe('quest');
+    expect(record.status).toBe('scheduled');
+    expect(record.tasks).toHaveLength(1);
+    expect(record.tasks[0]).toMatchObject({ quest_type: 'watch_minutes', quest_watch_duration_mins: expected.minutes });
+    expect(record.tasks[0].quest_streamers).toHaveLength(1);
+    expect(record.tasks[0].quest_streamers[0].streamer_username).toBe(expected.username);
+    expect(new Date(record.start_date).toISOString()).toBe(new Date(`${expected.startValue}:00Z`).toISOString());
+    expect(new Date(record.end_date).toISOString()).toBe(new Date(`${expected.endValue}:00Z`).toISOString());
+    expect(record.timezone).toBe('UTC');
+    await this.expectCampaignDetails(expected, status);
+    const preview = this.campaignDetailsDialog.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
+      .locator('..').locator('..');
+    await expect(preview.getByText(`Watch ${expected.username}'s stream for ${expected.minutes} minutes`, { exact: true })).toBeVisible();
+    await expect(preview.getByText(`0/${expected.minutes} min`, { exact: true })).toBeVisible();
+    await this.closeCampaignDetails();
+  }
+
+  async deactivateOwnedQuestById(campaignName: string, id: string): Promise<void> {
+    if (this.ownedQuestIds.get(id) !== campaignName) throw new Error('Quest ID/name is not owned by this test');
+    const row = this.getCampaignRow(campaignName);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(id, { exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'Loco Rewards', exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: /^scheduled$/i })).toBeVisible();
+    await row.getByRole('button').click();
+    const result = this.page.waitForResponse(r => r.request().method() === 'DELETE' &&
+      new URL(r.url()).pathname.endsWith(`/campaigns/${id}/`), { timeout: 30_000 });
+    await this.page.getByRole('menu').getByRole('menuitem', { name: 'Deactivate', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Deactivate Campaign', exact: true });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click();
+    expect((await result).ok()).toBe(true);
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+  }
+
+  async expectOwnedQuestDeactivated(campaignName: string, id: string): Promise<void> {
+    if (this.ownedQuestIds.get(id) !== campaignName) throw new Error('Quest ownership mismatch');
+    await this.deactivatedFilter.click();
+    await this.expectCampaignDeactivated(campaignName);
+    await expect(this.getCampaignRow(campaignName).getByText(id, { exact: true })).toBeVisible();
   }
 
   async publishOwnedQuest(campaignName: string): Promise<void> {

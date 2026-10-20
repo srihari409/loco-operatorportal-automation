@@ -786,3 +786,138 @@ Before adding mutating tests, agree on environment, test-data ownership, authori
 | What remains? | Approved deactivate cleanup, Rewards creation, Streamer whitelist, and Campaign creation, followed by broader roles and E2E |
 
 Describe implemented work separately from recommendations. Brand creation, exact listing-card matching, detailed View verification, and reload persistence checks are completed; automated cleanup, full regression coverage, API authentication, and automatic Zephyr publishing remain future work.
+
+## Controlled Watch Quest regression
+
+`OP-CAMPAIGN-TC-014 @regression @campaigns @mutation` lives in
+`tests/features/campaigns/campaign-quest-regression.spec.ts`. It preserves the
+existing non-publishing TC-007 and uses the approved fixture brand, Big.Scythe943,
+the general Free Spins reward, and a five-minute Watch task. Each intentional run
+uses a unique `Auto.Campaign.Watch.<UTC timestamp>.<random suffix>` name.
+
+This is a mutation test, not routine read-only coverage. Run it individually with
+one worker, zero retries, and no repetitions:
+
+```sh
+npx playwright test tests/features/campaigns/campaign-quest-regression.spec.ts --project=chromium --grep OP-CAMPAIGN-TC-014 --workers=1 --retries=0 --repeat-each=1 --headed
+```
+
+The shared mutation guard also applies to campaign tests carrying both
+`@regression` and `@mutation`: it verifies the approved dev origin, organization,
+brand, execution settings, and IDs returned by this run's successful creations.
+TC-014 permits only one campaign-creation request. It schedules the campaign at
+least 24 hours ahead in UTC, ending exactly seven days later. Exact saved details
+and reload persistence are checked before deactivating only that test's captured
+ID/name. The deactivated campaign is retained. Shared rewards and streamers are
+never edited or removed.
+
+Runtime eligibility is checked through the portal's normal, non-publishing Drop
+eligibility UI before creation and after deactivation. These inspection drafts
+are discarded and their listing baseline is verified unchanged. Watch itself
+progresses to Configuration without issuing that Drop eligibility request.
+If publication succeeds and a later assertion fails, the same created ID is
+inspected read-only and reported; publication is never retried or cleaned up
+implicitly. TC-014 is included in regression discovery after its complete automated
+publication-to-deactivation lifecycle passed. Regression selection now includes
+a mutation: intentional execution requires the approved dev environment, one
+worker, zero retries and no repetitions. Use `--grep-invert @mutation` for
+read-only regression selection.
+
+Shared Quest publication and ID-guarded lifecycle methods are separate from the
+existing Link Account helpers. Future Follow, chat, and sticker publication tests
+can reuse these lifecycle operations while keeping their existing, distinct
+mechanics assertions. No publication coverage for those three types is claimed.
+
+### Controlled execution evidence — 20 October 2026
+
+The initial Watch lifecycle run **did not pass end to end**. The initial attempt
+stopped before Publish because Preview's DOM campaign type is lowercase `quest`
+(the rendered text is capitalized); that assertion was corrected without creating
+a record. The subsequent isolated run published exactly one campaign:
+
+| Field | Observed value |
+|---|---|
+| Campaign | `Auto.Campaign.Watch.20261020.023911.2b7a3c45` |
+| Campaign ID | `VB5I164F7BKXEoNaepJJGkanxmCn8laL` |
+| Notification | `Campaign created successfully` |
+| Final retained status | `scheduled` |
+| Quest | Watch X Minutes, 5 minutes |
+| Streamer | Big.Scythe943 (`ZT0KZR9LAU`) |
+| Reward | Auto.Reward.20261018.151318 / 10 Free Spins |
+| Targeting | Turkey, 18+, English |
+| Start / End | 21 October 2026 02:40 UTC / 28 October 2026 02:40 UTC |
+| Browser result | Authentication setup passed; TC-014 failed before deactivation |
+
+The exact saved name, reward, streamer, duration, targeting, schedule, status and
+reload persistence checks passed. Deactivation's precondition incorrectly used
+case-sensitive `Scheduled` against the actual lowercase `scheduled` table cell.
+No deactivation was submitted. Its locator now uses an anchored case-insensitive
+role name; it was verified read-only against this same ID. Persisted task fields
+(`watch_minutes`, duration 5, one exact streamer) were also verified read-only.
+The complete test was **not rerun after publication**, and cleanup is not claimed
+as passing. The scheduled campaign remains retained because its start is in the
+future. A fresh read-only eligibility check still returned `eligible:true` for
+Big.Scythe943; its inspection draft was discarded with an unchanged listing.
+
+Before another publication run, review this retained campaign and authorize any
+exact-ID lifecycle action separately. Do not treat a manual continuation as a
+passing automated lifecycle run. Follow, chat and sticker publication remain
+unexecuted; completing Watch lifecycle validation takes priority.
+
+### Exact retained Watch lifecycle continuation — 20 October 2026
+
+The user separately authorized deactivation of only
+`Auto.Campaign.Watch.20261020.023911.2b7a3c45`, ID
+`VB5I164F7BKXEoNaepJJGkanxmCn8laL`. Before the single supported UI deactivation,
+the approved dev origin, organization, selected brand, exact name/ID, Quest type,
+`watch_minutes` task and `scheduled` status were verified. The deactivation
+returned HTTP 200. A subsequent detail-response wait timed out; a fresh read-only
+session then confirmed the exact ID/name in the Deactivated listing and verified
+**Deactivated** again after reload. Big.Scythe943 returned `eligible:true` through
+the normal non-publishing eligibility check. That inspection draft was discarded
+and the listing baseline remained unchanged. No new campaign was published and
+no other record was modified.
+
+This authorized continuation is not a passing automated TC-014 lifecycle run.
+Review confirmed the corrected anchored case-insensitive scheduled-status locator,
+exact created-ID/name ownership check, one Deactivate confirmation, and reload
+verification path. At this continuation milestone, `test:regression` excluded
+`OP-CAMPAIGN-TC-014` pending a separately authorized complete automated pass.
+The subsequent passing run below supersedes that temporary exclusion.
+
+### Complete automated Watch lifecycle pass — 20 October 2026
+
+A separately authorized, isolated TC-014 run completed from start to finish with
+one worker, zero retries and one repetition: **2 passed** (authentication setup
+and TC-014). No full regression/business-smoke suite or Streamer creation test ran.
+
+| Field | Observed value |
+|---|---|
+| New campaign | `Auto.Campaign.Watch.20261020.025126.81ce4a25` |
+| New campaign ID | `wWtMjm4a8TVy65zY3KerNNys7mZf5SdP` |
+| Publication count | Exactly one |
+| Success notification | `Campaign created successfully` |
+| Published status | `scheduled` |
+| Final status after reload | `Deactivated` |
+| Start / End | 21 October 2026 02:52 UTC / 28 October 2026 02:52 UTC |
+| Streamer eligibility before / afterward | `eligible:true` / `eligible:true` |
+
+The approved dev organization/brand guards and exact reward/streamer selection
+passed. Saved details after reload verified the unique name, Watch X Minutes
+quest, five-minute duration, Big.Scythe943, the approved general Free Spins
+reward, Turkey 18+, English, UTC and dynamic schedule. Deactivation was restricted
+to the ID captured from this run's successful creation. Its retained row was
+verified Deactivated after reload. The post-release eligibility draft was
+abandoned with an unchanged listing baseline.
+
+An optional final read-only diagnostic logged that the deactivated row had no
+action button; this did not fail the test or weaken the earlier mandatory saved
+details and reload/deactivation assertions. No second publication was attempted.
+The earlier deactivated Watch campaign, Streamer requests and shared fixtures
+were untouched.
+
+The temporary TC-014 exclusion has been removed from `test:regression`.
+Discovery includes TC-006 and TC-014 plus authentication setup. Because TC-014 is
+`@mutation`, broad regression execution is not read-only and requires intentional
+authorization plus the existing one-worker/zero-retry guards. This milestone used
+discovery only after the isolated passing run, not full regression execution.
