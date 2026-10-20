@@ -2,6 +2,19 @@
 
 Business smoke verifies intentional successful business actions. It is separate from read-only smoke, sanity and E2E. Every implemented selected action carries `@business-smoke @mutation`; none receives `@smoke`. Unimplemented blocked placeholders carry `@blocked` and static FIXME annotations. Implemented cases awaiting a complete passing validation also retain `@blocked`, but may be explicitly targeted for an authorized controlled run. A test may configure an unsaved campaign without qualifying as publication coverage.
 
+## Streamer milestone: current retained state
+
+TC-004 and TC-005 **passed individually**, each with authentication setup, one worker and zero retries. These results do **not** establish a passing full business-smoke suite. The full command has never been executed or passed.
+
+| Test | Account / UID | Current request ID | Scope | Last verified status |
+|---|---|---|---|---|
+| OP-STREAMER-TC-004 | Supreme.Gunner703 / I7HUOA164L | 39b4f440-0c00-4c24-bf5a-885b60acaed0 | Brand Auto.Brand.20261012.230024 / 100414 | Whitelisting Pending |
+| OP-STREAMER-TC-005 | Brazen.Hellcat409 / 5X5MWG811F | 381d1c74-9aaf-430c-ad72-15fa8baf345d | Organization SSRJ2Q7SEBC2, across its brands | Whitelisting Pending |
+
+**Neither creation test is immediately repeatable.** Before another TC-004 creation run, an explicitly approved person must manually reset only Supreme's Brand association. Before another TC-005 creation run, an explicitly approved person must manually reset Brazen's organization-wide request/associations across the affected brands. Verify the exact account, request and scope; never delete either Loco user account or another streamer's records. For organization reset, use the supported scope-aware portal flow with its affected-brand selection; if the UI blocks it or the scope is unclear, stop for approved product/admin resolution. No automated cleanup/reset is implemented or authorized.
+
+After each approved manual reset, repeat read-only UID, absence and scope checks before any separately authorized creation run. Existing requests must cause preflight failure, not be bypassed or treated as permission to resubmit. The historical attempts below preserve their original results; the older Supreme request 923e74ac-9fc2-4cc3-bf08-a0958a829d80 was manually removed by the user before the final passing run and is not the current retained Brand association.
+
 ## Safety and execution
 
 The auto safety fixture is a no-op for other tests. Business smoke requires the exact dev web/API allowlist, approved operator 100414, verified organization identity and the exact automation brand from `businessSmokeData`. It waits for that selected operator's complete identity response rather than the transient default operator during hydration. Each API write checks the selected brand, including the aria-hidden background during confirmation dialogs. The origin allowlist rejects production. Lifecycle methods accept only records successfully created in that Page Object instance; the request guard also captures newly-created resource IDs and permits lifecycle writes only for those IDs. Missing ownership fails closed.
@@ -15,17 +28,17 @@ Commands enforce one worker, zero retries and one repetition. Do not overlap bus
 | Brand create, details, reload | OP-BRAND-TC-002 | Reused original steps; adds suite tag and guard. Leaves one active automation Brand |
 | Free Spins reward create, reload | OP-REWARD-TC-003 | Reused original steps; leaves one active automation Reward |
 | Reward edit and deactivate | OP-REWARD-TC-004 | New independent flow creates its own reward, edits English value from 10 to 15 Free Spins, verifies reload, deactivates and verifies reload. Leaves that reward Deactivated |
-| Brand-level whitelist | OP-STREAMER-TC-004 | **FIXME / BLOCKED**, no submission implementation: requires approved non-shared profile, expected UID, absence of prior brand request |
-| Operator-level whitelist | OP-STREAMER-TC-005 | **FIXME / BLOCKED**, no submission implementation: requires a different approved profile/UID, absence of organization request, all-brand scope approval |
+| Brand-level whitelist | OP-STREAMER-TC-004 | **Passed** after user-approved manual reset. Creates one request for Supreme.Gunner703 / I7HUOA164L under brand/operator 100414, verifies pending/Brand scope after reload and retains it. Brazen.Hellcat409 state unchanged; no automatic reset |
+| Operator-level whitelist | OP-STREAMER-TC-005 | **Passed** with Brazen.Hellcat409 / 5X5MWG811F. Creates one organization-wide consent request, verifies pending/org scope after reload, and retains it. No automatic reset; Supreme.Gunner703 state unchanged |
 | Quest publication | OP-CAMPAIGN-TC-005 | Reused Link Account publication with dedicated compatible reward; leaves one scheduled campaign; starts at least 24h ahead and lasts 7 days |
 | Campaign deactivation | OP-CAMPAIGN-TC-011 | New independent flow publishes its own Quest as setup, verifies saved details/status/reload, then deactivates only that campaign. Leaves it Deactivated |
 | Drop publication and deactivation | OP-CAMPAIGN-TC-012 | **Passed complete lifecycle**: checks runtime eligibility, creates one unique Drop, verifies saved details/Live/reload, deactivates only its owned ID and verifies reload. Leaves it Deactivated and checks streamer eligibility again without publishing |
 | Battle publication | OP-CAMPAIGN-TC-013 | **FIXME / BLOCKED**, no submission implementation: needs approved dev Tournament ID, criteria and expected fetched details |
 | Campaign edit | No new case | Inspected scheduled Quest menu has only View and Deactivate. Editing another supported lifecycle state requires product source/inspection and an independently owned record; no edit action is invented |
 
-All five business-smoke commands exclude `@blocked`; the Streamers command uses `--pass-with-no-tests` because it has no implemented runnable case yet. Static FIXME annotations prevent execution of the three unimplemented cases even when explicitly targeted. TC-012 passed its full owned lifecycle and no longer carries `@blocked`; the full and Campaigns business-smoke commands now include it. List blocked prerequisites separately with `npx playwright test --project=chromium --grep @blocked --list`.
+All five business-smoke commands exclude `@blocked`; the Streamers command now selects TC-004 and TC-005. Its existing `--pass-with-no-tests` option is unchanged. Static FIXME prevents only the unimplemented Battle TC-013 from executing even when explicitly targeted. TC-004 and TC-005 were unblocked only after complete passing automated runs; their retained requests must be resolved manually with explicit approval before reuse. TC-012 passed its full owned lifecycle and no longer carries `@blocked`; the full and Campaigns business-smoke commands now include it. List blocked prerequisites separately with `npx playwright test --project=chromium --grep @blocked --list`.
 
-The three remaining FIXME entries (Streamer TC-004/005 and Campaign TC-013) have empty bodies deliberately: they are visible gaps with prerequisites, not passing tests or claims of implemented automation. Do not remove their blocks until source data is approved and their actual flows are implemented and reviewed.
+Only Campaign TC-013 remains an unimplemented blocked/static FIXME case. Both Streamer business cases now have complete passing runs; previous failed attempts remain documented as failures.
 
 Shared fixtures are never edited/deactivated. Big.Scythe943 remains the eligible campaign streamer. Grim.Enigma409 has retained pending requests and cannot serve as a fresh request account. The five unsaved Quest-type cases (Link Account, Watch, Follow, Chats, Stickers) and read-only suites keep their existing steps/tags and do not prove publication. No test depends on another business test's run order; lifecycle tests create their own setup record.
 
@@ -41,7 +54,7 @@ Brand details now labels the country/age section Target Audience (1); its locato
 
 ## Commands
 
-Always review discovery first. The complete suite has **not** been run; it is partial while FIXME prerequisites remain and must not be used as evidence of full requested feature coverage.
+Always review discovery first. The complete suite has **not** been run; it is partial while FIXME prerequisites remain and must not be used as evidence of full requested feature coverage. Execution commands below are references, not authorization: both Streamer creation tests currently require approved manual association resets and fresh read-only preflight. The Streamers feature command and the full command must not be run in the current pending state. Discovery with `--list` is safe and does not execute tests.
 
 ```bash
 npm run typecheck
@@ -51,10 +64,10 @@ git diff --check
 # Run only an individually reviewed feature/action:
 npm run test:business-smoke:brands
 npm run test:business-smoke:rewards
-npm run test:business-smoke:streamers  # No runnable tests; both placeholders are excluded
+npm run test:business-smoke:streamers # Creates requests; approved manual resets required first
 npm run test:business-smoke:campaigns # Includes publication/lifecycle; do not run as a batch yet
 
-# Full command exists, but do not run until every prerequisite/flow is reviewed:
+# Reference only: full suite has NOT passed; approved resets/prerequisite review required:
 npm run test:business-smoke
 ```
 
@@ -81,17 +94,17 @@ The user explicitly authorized fresh end-to-end runs of Brand TC-002 and Reward 
 
 Safety review: the Brand country/age fallback is an assertion-only locator under the exact Brand Details dialog and an anchored heading for the two inspected labels. Reward changes require an exact card name created by the current Page Object instance. The network guard additionally authorizes lifecycle writes only for resource IDs captured from HTTP 201 creation responses on the exact approved API origin/operator. POST operations on existing Reward/Campaign resources also require ownership. The exact Deactivate Reward confirmation excludes Cannot Deactivate Reward error dialogs. A missing capture or ownership mismatch blocks the request; an Auto.Reward prefix alone never authorizes editing an existing record.
 
-### Current runnable discovery selections (updated after Drop lifecycle validation)
+### Current runnable discovery selections (updated after both Streamer validations)
 
 | Command | Runnable business IDs | Setup |
 |---|---|---|
-| `test:business-smoke` | OP-BRAND-TC-002; OP-REWARD-TC-003; OP-REWARD-TC-004; OP-CAMPAIGN-TC-005; OP-CAMPAIGN-TC-011; OP-CAMPAIGN-TC-012 | One authentication setup |
+| `test:business-smoke` | OP-BRAND-TC-002; OP-REWARD-TC-003; OP-REWARD-TC-004; OP-CAMPAIGN-TC-005; OP-CAMPAIGN-TC-011; OP-CAMPAIGN-TC-012; OP-STREAMER-TC-004; OP-STREAMER-TC-005 | One authentication setup |
 | `test:business-smoke:brands` | OP-BRAND-TC-002 | One authentication setup |
 | `test:business-smoke:rewards` | OP-REWARD-TC-003; OP-REWARD-TC-004 | One authentication setup |
 | `test:business-smoke:campaigns` | OP-CAMPAIGN-TC-005; OP-CAMPAIGN-TC-011; OP-CAMPAIGN-TC-012 | One authentication setup |
-| `test:business-smoke:streamers` | None; exits successfully with no tests, not passing submission coverage | None |
+| `test:business-smoke:streamers` | OP-STREAMER-TC-004; OP-STREAMER-TC-005 | One authentication setup |
 
-Discovery uses `--list`; no batch was executed. All five scripts exclude `@blocked`. Three unimplemented placeholders remain blocked with static FIXME: OP-STREAMER-TC-004/005 and OP-CAMPAIGN-TC-013. TC-012 is included only after the complete passing lifecycle described below.
+Discovery uses `--list`; no batch was executed. All five scripts exclude `@blocked`. Battle TC-013 remains statically FIXME. TC-012 and Streamer TC-004/005 are included only after their complete passing runs described below.
 
 Brand stabilization command:
 
@@ -164,3 +177,105 @@ npx playwright test tests/features/campaigns/campaign-business-smoke.spec.ts --p
 - Failure diagnostics retain the created ID, last observed status and submission count. A failed post-publication assertion must never trigger another publication or unverified cleanup. If it fails while Live, obtain explicit authorization before resolving that retained record; the next run must fail the eligibility precondition rather than bypass it.
 
 Latest discovery selects **6 implemented business cases plus authentication setup**; Campaigns business discovery includes **TC-005, TC-011 and TC-012**. The three unimplemented Streamer/Battle placeholders remain excluded. Typecheck and diff check passed after removing the block. No full business-smoke suite was run. Eligibility and supply remain runtime dependencies; do not overlap mutation runs or assume the streamer is permanently free.
+
+## Controlled Streamer request preparation and preflight
+
+Only two accounts are approved; neither is a disposable account. Fixtures are centralized in `businessSmokeData.streamerRequests`. Do not invent replacements, delete the Loco accounts, automatically withdraw requests, or remove whitelist associations as cleanup.
+
+| Case / UI scope | Exact account | Resolved UID | Intended API scope |
+|---|---|---|---|
+| TC-004 / Brand level | Supreme.Gunner703 | I7HUOA164L | Operator/brand 100414, Auto.Brand.20261012.230024; create at `/api/v1/operator/100414/streamers/` with only the exact `streamer_id`; persisted whitelist level `operator` |
+| TC-005 / Operator level | Brazen.Hellcat409 | 5X5MWG811F | Organization-wide across its brands; `/api/v1/operator-org/streamers/` with exact UID and `scope: org`; persisted whitelist level `org` |
+
+Read-only preflight resolved both exact profiles through Validate User, showed **User found!**, and enabled the intended whitelist level without conflict. No request was submitted during preflight. Neither UID/username existed in any of the **nine active visible brands**; every API listing was pagination-exhausted. The Brands Deactivated section showed **No deactivated brands**. These are the accessible organization contexts, not an assertion about hidden/inaccessible tenants. Existing shared accounts were untouched.
+
+The test bodies use exact resolved identity, selected Brand/Operator radio state, a fresh exhaustive target listing before submission, and one final click. The existing dev/operator/organization/brand guard is preserved. Streamer-specific guards additionally permit only one exact-account POST to the selected scope; they reject DELETE, PATCH, PUT, other UIDs, different scopes, and repeated submissions. The organization endpoint exception applies only to TC-005, its approved UID and `scope: org`, under the verified dev context. No ownership permission for removing streamer records is added.
+
+Current frontend success messages differ by scope:
+
+- Brand level: **Request has been sent to the streamer**.
+- Operator level: **Whitelist request sent — pending streamer approval**.
+
+### Initial TC-004 execution before any submission
+
+Requested command ran **once**, with one worker, zero retries, one repetition and only TC-004 plus setup. **Setup passed; TC-004 failed before submission** (43.6s overall, test 31.6s). After the modal opened and validated Supreme.Gunner703, a standard visible-banner locator could not find the aria-hidden background header. It failed before the final Whitelist Streamer click. Trace inspection confirmed **zero streamer mutation requests**. No association/request ID was created or exposed.
+
+The pre-submit banner assertion was corrected to use the exact banner/button with `includeHidden: true`, matching the already-established mutation guard. **TC-004 was not rerun**, honoring the one-execution limit. Typecheck/discovery/diff checks pass; no automated happy-path pass is claimed. TC-004 remains `@blocked`. TC-005 remains `@blocked` with static FIXME, and was not executed.
+
+Independent read-only reload checks confirmed **both Supreme.Gunner703 and Brazen.Hellcat409 remain absent** in the approved brand with no request/whitelist record; no write was attempted. Thus neither account was consumed by this attempt. Pending-row persistence assertions are implemented but not reached in this run. A future authorized TC-004 run must first repeat the existing-request check, not rely on this historical absence.
+
+### Manual reset procedure — never performed automatically
+
+**No reset was needed for the initial pre-submit attempt. The later validation below created a retained pending request, so reuse now requires a separately approved manual removal of only that Brand association:**
+
+1. Select **Auto.Brand.20261012.230024**, open Streamers, search **Supreme.Gunner703**, verify UID **I7HUOA164L** and scope operator/brand **100414**.
+2. Use that exact row's trash action. The inspected supported dialog is **Are you sure you want to delete this streamer?**, with description **Once you delete, this streamer will no longer be whitelisted for this brand.** The **Delete** confirmation removes the Brand whitelist/request association, not the Loco user account. Its scoped resource is `/api/v1/operator/100414/streamers/I7HUOA164L/`.
+3. Only an explicitly approved person should confirm that association removal. Do not use organization-wide removal, delete either Loco account, or touch Brazen.Hellcat409/shared accounts. If the UI blocks removal, stop and obtain a supported resolution.
+4. Reload, verify the exact association is absent, revalidate the same username/UID, and repeat read-only conflict checks before an independently authorized test run.
+
+No reset action was clicked or performed during this work. The full business-smoke suite was not run. TC-005 must remain unexecuted until the user reviews TC-004 and explicitly authorizes the organization-wide request.
+
+### Corrected TC-004 validation: one retained Brand request
+
+A separately authorized read-only preflight again resolved **Supreme.Gunner703 / I7HUOA164L**, confirmed absence in **Auto.Brand.20261012.230024**, verified Brand radio selection and passed the corrected `includeHidden` banner assertion with the dialog open. Existing guards restricted the upcoming POST to this exact UID and operator/brand **100414**.
+
+TC-004 then ran **once**, one worker / zero retries / one repetition, with no TC-005 or full-suite execution. **Setup passed; TC-004 failed after successful submission** (40.8s overall, test 31.3s). Trace confirms exactly **one** Brand whitelist POST, HTTP **200**. Notification: **Request has been sent to the streamer**. Created request ID: **923e74ac-9fc2-4cc3-bf08-a0958a829d80**. No separate association ID was exposed; the Brand association is identified by operator **100414** and streamer UID **I7HUOA164L**.
+
+The post-submit failure was `response.json: Protocol error (Network.getResponseBody): No resource with given identifier found`. The listener could capture a previous in-flight SWR listing response, then navigation canceled its body before it was read. `loadWhitelistRecords` now tracks requests initiated after the reader starts, consumes matching response JSON inside the wait predicate, ignores interrupted hydration responses, and unregisters its listener. It keeps the exhaustive-listing check and all existing scope/identity assertions; it does not retry submission or use a fixed wait.
+
+Independent read-only checks against the **same retained request** passed before and after reload with all write methods blocked:
+
+- Exact row **Supreme.Gunner703**, UID **I7HUOA164L**.
+- **Whitelisting Pending** / API `whitelisting_pending`, scope `operator` (UI Brand level).
+- Live Viewers **0**; Active Features **No features active**.
+- **Brazen.Hellcat409 / 5X5MWG811F** remains absent from the approved brand; no request for it was submitted.
+
+The corrected reader passed these read-only checks and typecheck/diff checks. **TC-004 was not rerun and remains `@blocked`**, because the complete automated run did not pass. TC-005 remains statically FIXME and unexecuted pending review. No request or account was deleted. This account is now consumed by the pending request; do not rerun TC-004 without a separately approved manual reset of this exact Brand association, followed by fresh preflight. The reset procedure above was not performed.
+
+### Authorized Operator-level TC-005 validation — 20 October 2026
+
+The user explicitly authorized the organization-wide run after reviewing the retained TC-004 request. Read-only preflight again resolved **Brazen.Hellcat409 / 5X5MWG811F**, found no matching request or whitelist in any of the nine available active brand contexts, verified organization **SSRJ2Q7SEBC2**, and confirmed the portal choice **Operator level — Whitelist across all brands** with Brand level unchecked and submission enabled. No preflight request was submitted.
+
+Review confirmed the corrected listing reader tracks requests started by its navigation and consumes response bodies inside its wait predicate. Both guard layers restrict TC-005 to one POST at `/api/v1/operator-org/streamers/`, exact UID **5X5MWG811F**, and `scope: org`, under the verified dev/org/approved-brand context. Removal writes, different UIDs/scopes and repeated submissions are blocked. A read-only snapshot comparison now checks that Supreme.Gunner703's existing Brand association retains its identity, status and scope; it does not submit or modify that account.
+
+Controlled command:
+
+```bash
+npx playwright test tests/features/streamers/streamer-business-smoke.spec.ts --project=chromium --grep OP-STREAMER-TC-005 --workers=1 --retries=0 --repeat-each=1 --trace=on
+```
+
+**Result: 2 passed (56.3s), setup plus TC-005 (45.2s).** One automated run, one request; no continuation or resubmission was needed.
+
+- Account/UID: **Brazen.Hellcat409 / 5X5MWG811F**.
+- Created request ID: **381d1c74-9aaf-430c-ad72-15fa8baf345d**; HTTP **200**.
+- API confirms organization ID **SSRJ2Q7SEBC2**, `scope_type: org`, `consent_status: whitelisting_pending`.
+- Exact notification: **Whitelist request sent — pending streamer approval**.
+- Exact row and API identity/scope verified before and after reload in the approved brand: **Whitelisting Pending**, **0** viewers, **No features active**, `whitelist_level: org`.
+- Trace inspection confirms exactly **one** organization whitelist POST. The nine-brand inventory was a preflight absence check; the automated post-submit persistence assertions ran in the approved brand and verified the organization-scope API field.
+- **Supreme.Gunner703 / I7HUOA164L** and its existing Brand-level request **923e74ac-9fc2-4cc3-bf08-a0958a829d80** were not changed. TC-004 was not executed and remains `@blocked`.
+- TC-005's static FIXME was removed for this explicitly authorized run; `@blocked` was removed only after the complete automated pass. Tags remain `@business-smoke @mutation @streamers`.
+
+The new organization-wide request is retained pending consent. Neither account nor any request/association was deleted or reset. A repeat run must fail the existing-request precondition rather than resubmit; repeatability requires an explicit approved resolution/reset, never automatic removal. Feature discovery now selects TC-005 plus setup, excludes TC-004, and the full business-smoke selection has seven business cases plus setup. Only discovery/static checks were run afterward; no full business-smoke suite or second mutation test ran. Typecheck and diff check passed.
+
+### Completed Brand-level TC-004 validation after manual reset — 20 October 2026
+
+The user manually removed Supreme.Gunner703's earlier pending Brand association before this step. Automation performed **no removal/reset**. Read-only preflight confirmed **Supreme.Gunner703 / I7HUOA164L** was absent under **Auto.Brand.20261012.230024 / operator 100414**. The same preflight resolved the exact UID through Validate User and confirmed the default Brand radio and enabled submit. **Brazen.Hellcat409 / 5X5MWG811F** still had its retained organization-scope pending association.
+
+The old TC-004 postcondition expected the other account to be absent; that was obsolete after TC-005's successful request. It was replaced before execution with a read-only snapshot comparison of the other account's UID, status and whitelist level, for both scope variants. No account/request mutation is used to satisfy that postcondition. All exact UID/scope, approved dev/org/brand, one-submission and zero-retry guards remain.
+
+Controlled command:
+
+```bash
+npx playwright test tests/features/streamers/streamer-business-smoke.spec.ts --project=chromium --grep OP-STREAMER-TC-004 --workers=1 --retries=0 --repeat-each=1 --trace=on
+```
+
+**Result: 2 passed (1.2m), setup plus TC-004 (59.9s).** One complete automated run; no retry or continuation was needed.
+
+- New request ID: **39b4f440-0c00-4c24-bf5a-885b60acaed0** for **Supreme.Gunner703 / I7HUOA164L**.
+- Scope: **Brand level**, exact **Auto.Brand.20261012.230024**, operator/brand **100414**. API confirms `scope_type: operator`, `operator_id: 100414`, `consent_status: whitelisting_pending`; this API term represents the UI Brand level, not the UI organization-wide Operator level.
+- Exactly **one** POST returned HTTP **200**. Notification: **Request has been sent to the streamer**.
+- Exact UID/name, Brand scope, **Whitelisting Pending**, **0** viewers and **No features active** verified before and after reload. The new request remains retained pending consent.
+- The existing Brazen organization-wide association, request **381d1c74-9aaf-430c-ad72-15fa8baf345d**, was untouched. Its read-only before/after identity, scope and status comparison passed.
+- TC-005 and the full business-smoke suite were **not executed** in this step. No deletion, automatic reset, other account write or .env change occurred.
+
+`@blocked` was removed from TC-004 only after the full pass. Streamers business discovery now selects **TC-004, TC-005 and setup**; full business selection contains eight business cases plus setup. Discovery is not execution. Typecheck and diff check passed. Both fixed accounts have retained requests; subsequent mutation runs must stop on existing associations until a separately approved manual reset/resolution has been completed. Do not automatically remove either request or infer that the user approved another run from this successful result.

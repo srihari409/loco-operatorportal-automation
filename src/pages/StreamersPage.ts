@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 export type ExpectedStreamerRow = {
   status: string;
@@ -82,6 +82,89 @@ export class StreamersPage {
     await expect(row.getByRole('cell')).toHaveText([
       username, expectedData.status, String(expectedData.liveViewers), expectedData.activeFeatures, ''
     ]);
+  }
+
+  async loadWhitelistRecords(operatorId: string): Promise<Array<{
+    id: string; streamer_name: string; whitelist_status: string; whitelist_level: string;
+  }>> {
+    type Record = { id: string; streamer_name: string; whitelist_status: string; whitelist_level: string };
+    let body: { success: boolean; data: Record[]; next?: string } | undefined;
+    const started = new Set<Request>();
+    const matches = (request: Request) => request.method() === 'GET' &&
+      new URL(request.url()).pathname === `/api/v1/operator/${operatorId}/streamers/`;
+    const track = (request: Request) => { if (matches(request)) started.add(request); };
+    this.page.on('request', track);
+    try {
+      const ready = this.page.waitForResponse(async response => {
+        // Exclude the previous page's in-flight post-submit SWR revalidation.
+        if (!started.has(response.request())) return false;
+        if (!response.ok()) return true;
+        try {
+          // Consume the body before resolving; navigation can cancel hydration responses.
+          body = await response.json();
+          return true;
+        } catch { return false; }
+      });
+      await this.goto();
+      const response = await ready;
+      expect(response.ok()).toBe(true);
+      expect(body?.success).toBe(true);
+      expect(Array.isArray(body?.data)).toBe(true);
+      // Fail closed if more records exist than the normal UI's loaded page.
+      expect(body?.next ?? '', 'Whitelist preflight requires an exhaustive listing').toBe('');
+      await this.expectLoaded();
+      return body!.data;
+    } finally {
+      this.page.off('request', track);
+    }
+  }
+
+  async expectNoExistingWhitelist(operatorId: string, username: string, uid: string): Promise<void> {
+    const records = await this.loadWhitelistRecords(operatorId);
+    expect(records.filter(r => r.id === uid || r.streamer_name === username),
+      `Existing whitelist/request for ${username} (${uid}); approved manual reset required, never resubmit`).toHaveLength(0);
+    await this.searchStreamer(username);
+    await expect(this.getStreamerRow(username)).toHaveCount(0);
+    await this.clearStreamerSearch();
+  }
+
+  async selectWhitelistLevel(level: 'brand' | 'operator'): Promise<void> {
+    await this.addStreamerDialog.getByRole('radio', {
+      name: level === 'brand' ? 'Brand level Whitelist for a specific brand only' : 'Operator level Whitelist across all brands',
+      exact: true
+    }).check();
+    await this.expectWhitelistLevel(level);
+  }
+
+  async expectWhitelistLevel(level: 'brand' | 'operator'): Promise<void> {
+    const brand = this.addStreamerDialog.getByRole('radio', { name: 'Brand level Whitelist for a specific brand only', exact: true });
+    const operator = this.addStreamerDialog.getByRole('radio', { name: 'Operator level Whitelist across all brands', exact: true });
+    if (level === 'brand') {
+      await expect(brand).toBeChecked();
+      await expect(operator).not.toBeChecked();
+    } else {
+      await expect(operator).toBeChecked();
+      await expect(brand).not.toBeChecked();
+    }
+  }
+
+  async submitWhitelistRequest(expectedNotification: string): Promise<void> {
+    await this.expectWhitelistStreamerEnabled();
+    // Exactly one final click; no retries, removals or automatic reset.
+    await this.addStreamerDialog.getByRole('button', { name: 'Whitelist Streamer', exact: true }).click();
+    await expect(this.page.getByRole('region', { name: 'Notifications alt+T', exact: true })
+      .getByText(expectedNotification, { exact: true })).toBeVisible();
+    await expect(this.addStreamerDialog).toHaveCount(0);
+    await this.expectLoaded();
+  }
+
+  async expectPendingWhitelist(operatorId: string, username: string, uid: string, level: 'operator' | 'org'): Promise<void> {
+    const records = await this.loadWhitelistRecords(operatorId);
+    const matches = records.filter(r => r.id === uid || r.streamer_name === username);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({ id: uid, streamer_name: username, whitelist_status: 'whitelisting_pending', whitelist_level: level });
+    await this.searchStreamer(username);
+    await this.expectStreamerRow(username, { status: 'Whitelisting Pending', liveViewers: 0, activeFeatures: 'No features active' });
   }
 
   async openAddStreamerForm(): Promise<void> {

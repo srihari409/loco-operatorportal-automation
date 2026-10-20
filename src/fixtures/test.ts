@@ -69,6 +69,7 @@ export const test = base.extend<LocoFixtures>({
       })().catch(() => { /* A missing creation ID cannot authorize a later lifecycle write. */ }));
     });
     const violations: string[] = [];
+    let streamerSubmissions = 0;
     // Fail closed before any business-data write if context or destination changes.
     await page.route('**/api/**', async route => {
       const request = route.request();
@@ -77,8 +78,23 @@ export const test = base.extend<LocoFixtures>({
         return;
       }
       const url = new URL(request.url());
+      const streamerCase = /\bOP-STREAMER-TC-00[45]\b/.test(testInfo.title);
+      const orgStreamerCase = testInfo.title.includes('OP-STREAMER-TC-005');
+      let approvedStreamerWrite = !streamerCase;
+      if (streamerCase) {
+        const account = orgStreamerCase ? businessSmokeData.streamerRequests.operatorLevel : businessSmokeData.streamerRequests.brandLevel;
+        const path = orgStreamerCase ? '/api/v1/operator-org/streamers/' : `/api/v1/operator/${businessSmokeData.operatorId}/streamers/`;
+        try {
+          const body = request.postDataJSON();
+          approvedStreamerWrite = request.method() === 'POST' && url.pathname === path &&
+            body.streamer_id === account.uid &&
+            (orgStreamerCase ? body.scope === 'org' : body.scope === undefined || body.scope === 'operator');
+          if (approvedStreamerWrite) approvedStreamerWrite = ++streamerSubmissions === 1;
+        } catch { approvedStreamerWrite = false; }
+      }
       const permittedPath = url.pathname.startsWith(`/api/v1/operator/${businessSmokeData.operatorId}/`) ||
-        (request.method() === 'POST' && url.pathname === '/api/v1/operator/');
+        (request.method() === 'POST' && url.pathname === '/api/v1/operator/') ||
+        (streamerCase && orgStreamerCase && approvedStreamerWrite);
       const brandSelected = await page.getByRole('banner', { includeHidden: true }).getByRole('button', {
         name: `${businessSmokeData.brandName} ${businessSmokeData.brandName} Logo Active Brand`, exact: true, includeHidden: true
       }).isVisible();
@@ -89,7 +105,7 @@ export const test = base.extend<LocoFixtures>({
       const requiresOwnership = ['PUT', 'PATCH', 'DELETE'].includes(request.method()) || isRecordPost;
       const ownedDeactivation = !requiresOwnership ||
         (lifecycleResource !== undefined && ownedIds.has(lifecycleResource));
-      if (![businessSmokeData.origin as string, businessSmokeData.apiOrigin as string].includes(url.origin) || !permittedPath || !brandSelected || !ownedDeactivation) {
+      if (![businessSmokeData.origin as string, businessSmokeData.apiOrigin as string].includes(url.origin) || !permittedPath || !brandSelected || !ownedDeactivation || !approvedStreamerWrite) {
         violations.push(`Blocked ${request.method()} ${url.origin}${url.pathname}: approvedBrand=${brandSelected}, approvedPath=${permittedPath}`);
         await route.abort('blockedbyclient');
         return;

@@ -82,4 +82,8 @@ export const businessSmokeData = {
   organizationId: 'SSRJ2Q7SEBC2',
   brandName: campaignTestData.approved.brandName,
   rewardLifecycle: { prefix: 'Auto.Reward.Lifecycle', originalValue: '10 Free Spins', updatedValue: '15 Free Spins', supply: 100 },
+  streamerRequests: {
+    brandLevel: { username: 'Supreme.Gunner703', uid: 'I7HUOA164L', profileLink: 'loco.com/streamers/Supreme.Gunner703', notification: 'Request has been sent to the streamer' },
+    operatorLevel: { username: 'Brazen.Hellcat409', uid: '5X5MWG811F', profileLink: 'loco.com/streamers/Brazen.Hellcat409', notification: 'Whitelist request sent — pending streamer approval' },
+  },
 } as const;
