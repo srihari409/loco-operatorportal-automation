@@ -103,6 +103,102 @@ export class BrandsPage {
     await expect(this.addBrandButton).toBeVisible();
   }
 
+  private brandInput(field: 'name' | 'description' | 'redirectionUrl' | 'rewardsTermsUrl' | 'themeColor') {
+    const placeholders = {
+      name: 'e.g., Nexus Casino', description: 'Describe your brand identity and value proposition',
+      redirectionUrl: 'e.g., https://example.com/campaign', rewardsTermsUrl: 'e.g., https://example.com', themeColor: 'B2B2B2'
+    };
+    return this.main.getByPlaceholder(placeholders[field], { exact: true });
+  }
+
+  async fillBrandField(field: 'name' | 'description' | 'redirectionUrl' | 'rewardsTermsUrl' | 'themeColor', value: string): Promise<void> {
+    const input = this.brandInput(field);
+    await input.fill(value);
+    await input.press('Tab');
+    await expect(input).toHaveValue(value);
+  }
+
+  private brandError(message: string) {
+    const escaped = message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Some inspected error elements include the warning icon in their text.
+    return this.main.getByText(new RegExp(`^(?:⚠\\s*)?${escaped}$`));
+  }
+
+  async expectBrandError(message: string): Promise<void> {
+    const errors = this.brandError(message);
+    await expect.poll(() => errors.count()).toBeGreaterThan(0);
+    // The current UI repeats the HEX error; require visible errors without choosing an arbitrary match.
+    for (const error of await errors.all()) await expect(error).toBeVisible();
+  }
+
+  async expectBrandErrorCleared(message: string): Promise<void> {
+    await expect(this.brandError(message)).toHaveCount(0);
+  }
+
+  async blurEmptyRequiredBrandFields(): Promise<void> {
+    for (const field of ['name', 'redirectionUrl', 'themeColor'] as const) {
+      const input = this.brandInput(field);
+      await expect(input).toHaveValue('');
+      await input.focus();
+      await input.press('Tab');
+    }
+  }
+
+  async discardCreateBrandForm(): Promise<void> {
+    await this.closeCreateBrandButton.click();
+    const confirmation = this.page.getByRole('dialog', { name: 'Do you want to save this brand as a Draft?', exact: true });
+    await expect(confirmation).toBeVisible();
+    // Inspected non-saving action: never click Save As Draft.
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(this.createBrandHeading).toHaveCount(0);
+    await this.expectLoaded();
+  }
+
+  async expectEmptyCreateBrandForm(): Promise<void> {
+    await this.expectCreateBrandFormLoaded();
+    for (const field of ['name', 'description', 'redirectionUrl', 'rewardsTermsUrl', 'themeColor'] as const) {
+      await expect(this.brandInput(field)).toHaveValue('');
+    }
+    await expect(this.main.locator('input#logo-upload')).toHaveValue('');
+    await expect(this.main.getByText('0 selected', { exact: true })).toBeVisible();
+    await this.expectCreateBrandButtonDisabled();
+  }
+
+  async captureBrandListingAfter(filter: 'Active' | 'Deactivated', action: () => Promise<unknown>): Promise<{ id: string; name: string; status: string }[]> {
+    const statuses = filter === 'Active' ? ['draft', 'live'] : ['deactivated'];
+    let body: { success: boolean; data: { id: string; name: string; status: string }[] } | undefined;
+    const response = this.page.waitForResponse(async result => {
+      const url = new URL(result.url());
+      if (result.request().method() !== 'GET' || url.pathname !== '/api/v1/operator/' ||
+        url.searchParams.get('status') !== statuses.join(',')) return false;
+      try { body = await result.json(); return true; } catch { return false; }
+    });
+    const [result] = await Promise.all([response, action()]);
+    expect(result.ok()).toBe(true);
+    expect(body?.success).toBe(true);
+    expect(Array.isArray(body?.data)).toBe(true);
+    const records = body!.data;
+    for (const record of records) expect(statuses).toContain(record.status);
+    await this.expectLoaded();
+    await this.expectBrandListing(records);
+    if (filter === 'Deactivated' && records.length === 0) {
+      await expect(this.main.getByText('No deactivated brands', { exact: true })).toBeVisible();
+    }
+    return records;
+  }
+
+  async expectBrandListing(records: { name: string }[]): Promise<void> {
+    const cards = this.main.getByRole('button').filter({
+      has: this.page.getByRole('heading', { level: 3 })
+    });
+    // Empty-state headings are not cards and must not be counted as records.
+    await expect(cards).toHaveCount(records.length);
+    for (const record of records) {
+      await expect(this.main.getByRole('heading', { name: record.name, exact: true, level: 3 })).toBeVisible();
+    }
+  }
+
   async fillCreateBrandDetails(data: CreateBrandDetails): Promise<void> {
     if (!data.brandName.startsWith('Auto.Brand.')) {
       throw new Error('Automation-created brand names must start with Auto.Brand.');

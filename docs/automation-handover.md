@@ -12,7 +12,7 @@ The LOCO logo can be added later at `docs/assets/loco-logo.png`. The `docs/asset
 
 The project automates the LOCO Operator Portal using reusable page objects and typed Playwright fixtures. Current coverage establishes that an operator admin can log in, access the portal shell, load Brands, Rewards, Streamers, and Campaigns listings, inspect Add Brand, Add Reward, and Add streamer forms without submitting them, and create an automation brand through a separate sanity test that verifies saved details and persistence after reload.
 
-Smoke tests do not create, update, or delete portal records. The separate Brand Create Sanity test creates a brand and must run only with automation-safe dev organization credentials. Created brands are retained: cleanup/deactivation is not automated, and the test does not edit or delete existing brands. This environment restriction is an execution policy; the code checks credential presence and the brand-name prefix, but does not enforce an organization allowlist.
+Smoke tests do not create, update, or delete portal records. The separate Brand Create Sanity test creates a brand and must run only with automation-safe dev organization credentials. Created brands are retained: cleanup/deactivation is not automated, and the test does not edit or delete existing brands. The `@business-smoke` mutation fixture enforces the approved dev origin, organization/brand context, one worker, zero retries and no repetitions. Brand creation also enforces the `Auto.Brand.` prefix.
 
 Tests carry stable Zephyr case IDs and title tags for focused execution. Reports include console output, HTML, JUnit, and failure artifacts.
 
@@ -249,7 +249,7 @@ The smoke script does **not** execute the direct login test, even though that te
 | `OP-CAMPAIGN-TC-009` | Validate unsaved chat quantity boundaries, exact selections, mode retention and preview; discard against data-row baseline | `@sanity @campaigns @rewards @readonly` | `tests/features/campaigns/campaign-create.spec.ts` |
 | `OP-CAMPAIGN-TC-010` | Validate unsaved sticker quantity boundaries, exact selections, Multiple Streamers mismatch and preview; discard against row-count baseline | `@sanity @campaigns @rewards @readonly` | `tests/features/campaigns/campaign-create.spec.ts` |
 | `OP-BRAND-TC-001` | Open empty Add Brand form, verify controls and disabled create button, close and verify listing | `@smoke @brands` | `tests/features/brands/brand-create.spec.ts` |
-| `OP-BRAND-TC-002` | Create a brand with valid required details; verify its details modal before and after listing reload | `@sanity @brands` | `tests/features/brands/brand-create.spec.ts` |
+| `OP-BRAND-TC-002` | Create a brand with valid required details; verify its details modal before and after listing reload | `@sanity @regression @brands @mutation @business-smoke` | `tests/features/brands/brand-create.spec.ts` |
 | `OP-REWARD-TC-001` | View Add Reward default fields and reward-type options, assert disabled Create Reward, cancel, and verify listing | `@smoke @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-002` | Blur empty required inputs, verify four exact errors and disabled Create Reward, then cancel | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
 | `OP-REWARD-TC-003` | Explicit designated-brand Free Spins creation; success/modal, Active-card details, and reload persistence verification | `@sanity @rewards` | `tests/features/rewards/reward-create.spec.ts` |
@@ -996,3 +996,14 @@ mapping, non-submitting TC-005 through TC-009, retained filter fixtures,
 individual commands, inspected validation rules and remaining PRD/source gaps.
 TC-002 and owned lifecycle TC-004 are reused via regression tags; their steps
 remain unchanged. New cases block API writes and never save a reward or draft.
+
+## Brand regression expansion — 26 October 2026
+
+See [Brand regression milestone](brand-regression.md) for inspected UI rules,
+read-only TC-003 through TC-007, approved retained Brand dependencies, individual
+execution results and unsupported search/remaining requirement gaps. Every new
+case passed individually with authentication setup, one worker and zero retries.
+Brand creation TC-002 gained only `@regression`, retains `@mutation` and its
+existing guards/steps, and was not executed. Package scripts and existing
+smoke/sanity behavior remain unchanged. No Brand or draft was created, edited or
+deactivated. The full regression suite was not run.
