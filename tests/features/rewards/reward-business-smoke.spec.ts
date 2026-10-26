@@ -4,7 +4,7 @@ import { test } from '../../../src/fixtures/test';
 
 test.describe('Owned Reward lifecycle', () => {
   test.describe.configure({ retries: 0 });
-  test('OP-REWARD-TC-004 @business-smoke @mutation @rewards Verify an independently created reward can be edited and deactivated', async ({ brandsPage, rewardsPage, authenticatedPage }, testInfo) => {
+  test('OP-REWARD-TC-004 @business-smoke @regression @mutation @rewards Verify an independently created reward can be edited and deactivated', async ({ brandsPage, rewardsPage, authenticatedPage }, testInfo) => {
     const fixture = businessSmokeData.rewardLifecycle;
     const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '.').slice(0, 15);
     const rewardName = `${fixture.prefix}.${timestamp}.${randomUUID().slice(0, 8)}`;

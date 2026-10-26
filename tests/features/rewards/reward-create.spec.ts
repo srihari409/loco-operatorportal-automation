@@ -19,7 +19,7 @@ test.describe('Operator Portal Add Reward form', () => {
     await rewardsPage.expectLoaded();
   });
 
-  test('OP-REWARD-TC-002 @sanity @rewards Verify if required field validation is shown for Add Reward form', async ({ rewardsPage }, testInfo) => {
+  test('OP-REWARD-TC-002 @sanity @regression @readonly @rewards Verify if required field validation is shown for Add Reward form', async ({ rewardsPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-REWARD-TC-002');
 
     await rewardsPage.goto();

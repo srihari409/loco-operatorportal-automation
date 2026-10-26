@@ -988,3 +988,11 @@ suite nor the business-smoke suite was executed. TC-015/016/017 are now validate
 mutation coverage; they must still run only intentionally in the guarded dev
 organization with one worker and zero retries. Read-only regression selection
 must exclude `@mutation`.
+
+## Reward regression expansion — 26 October 2026
+
+See [Reward regression coverage](reward-regression.md) for the existing-case
+mapping, non-submitting TC-005 through TC-009, retained filter fixtures,
+individual commands, inspected validation rules and remaining PRD/source gaps.
+TC-002 and owned lifecycle TC-004 are reused via regression tags; their steps
+remain unchanged. New cases block API writes and never save a reward or draft.

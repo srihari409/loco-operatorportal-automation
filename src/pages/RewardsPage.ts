@@ -125,6 +125,23 @@ export class RewardsPage {
     await this.expectLoaded();
   }
 
+  async discardRewardDraft(trigger: 'Cancel' | 'Close' = 'Cancel'): Promise<void> {
+    if (trigger === 'Cancel') {
+      await this.addRewardDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    } else {
+      await this.addRewardDialog.getByRole('heading', { name: 'Add New Reward', exact: true, level: 2 })
+        .locator('..').getByRole('button').click();
+    }
+    const confirmation = this.page.getByRole('dialog', {
+      name: 'Do you want to save this reward as a Draft?', exact: true
+    });
+    await expect(confirmation).toBeVisible();
+    // This inspected Cancel discards changes. Never choose Save As Draft.
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(confirmation).toHaveCount(0);
+    await this.expectLoaded();
+  }
+
   async closeAddRewardForm(): Promise<void> {
     // Verified header-scoped fallback for the unnamed X button.
     await this.addRewardDialog.getByRole('heading', { name: 'Add New Reward', exact: true, level: 2 })
@@ -142,6 +159,52 @@ export class RewardsPage {
     await this.addRewardDialog.getByPlaceholder('e.g., 50 Free Spins', { exact: true }).fill(data.rewardValueEnglish);
     await this.addRewardDialog.getByPlaceholder('e.g., 5000', { exact: true }).fill(String(data.totalSupply));
     await this.addRewardDialog.getByPlaceholder('e.g., NXS_FS_50', { exact: true }).fill(data.operatorBackendBonusCode);
+  }
+
+  private rewardInput(field: 'name' | 'value' | 'supply' | 'bonusCode') {
+    const placeholders = {
+      name: 'e.g., Welcome 50 Spins', value: 'e.g., 50 Free Spins',
+      supply: 'e.g., 5000', bonusCode: 'e.g., NXS_FS_50'
+    };
+    return this.addRewardDialog.getByPlaceholder(placeholders[field], { exact: true });
+  }
+
+  async fillRewardField(field: 'name' | 'value' | 'supply' | 'bonusCode', value: string): Promise<void> {
+    const input = this.rewardInput(field);
+    await input.fill(value);
+    await input.press('Tab');
+    await expect(input).toHaveValue(value);
+  }
+
+  async expectRewardFieldError(message: string): Promise<void> {
+    await expect(this.addRewardDialog.getByText(message, { exact: true })).toBeVisible();
+    await this.expectCreateRewardButtonDisabled();
+  }
+
+  async expectRewardFieldErrorCleared(message: string): Promise<void> {
+    await expect(this.addRewardDialog.getByText(message, { exact: true })).toBeHidden();
+  }
+
+  async selectRewardType(type: 'Free Spins' | 'Bonus Cash' | 'Virtual Currency' | 'Voucher'): Promise<void> {
+    await this.rewardTypeDropdown.click();
+    await this.page.getByRole('listbox').getByRole('option', { name: type, exact: true }).click();
+    await expect(this.rewardTypeDropdown).toHaveText(type);
+  }
+
+  async expectRewardDraftValues(data: CreateRewardDetails): Promise<void> {
+    await expect(this.rewardInput('name')).toHaveValue(data.rewardName);
+    await expect(this.rewardInput('value')).toHaveValue(data.rewardValueEnglish);
+    await expect(this.rewardInput('supply')).toHaveValue(String(data.totalSupply));
+    await expect(this.rewardInput('bonusCode')).toHaveValue(data.operatorBackendBonusCode);
+  }
+
+  async expectEmptyRewardDraft(): Promise<void> {
+    await this.expectAddRewardFormLoaded();
+    for (const field of ['name', 'value', 'supply', 'bonusCode'] as const) {
+      await expect(this.rewardInput(field)).toHaveValue('');
+    }
+    await this.expectDefaultRewardType();
+    await this.expectCreateRewardButtonDisabled();
   }
 
   async expectCreateRewardButtonEnabled(): Promise<void> {
@@ -215,6 +278,10 @@ export class RewardsPage {
     await expect(card).toHaveCount(0);
     await this.deactivatedFilter.click();
     await expect(this.rewardCard(name)).toBeVisible();
+  }
+
+  async expectRewardNotListed(name: string): Promise<void> {
+    await expect(this.main.getByRole('heading', { name, exact: true, level: 3 })).toHaveCount(0);
   }
 
   async expectRewardCreated(name: string, details?: Pick<CreateRewardDetails, 'rewardValueEnglish' | 'totalSupply' | 'operatorBackendBonusCode'>): Promise<void> {
