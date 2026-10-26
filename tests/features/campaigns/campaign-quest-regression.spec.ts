@@ -100,7 +100,7 @@ test.describe('Controlled Quest regression lifecycle', () => {
       expect(submissions).toBe(1);
     } finally {
       await captured?.catch(() => {});
-      // UI View of the same immutable ID only: never resubmit or automatically clean up on failure.
+      // Inspect only the same immutable ID; deactivated rows have no View action.
       if (createdId) {
         try {
           await campaignsPage.goto();
@@ -108,13 +108,23 @@ test.describe('Controlled Quest regression lifecycle', () => {
           if (finalStatus === 'deactivated') await campaignsPage.deactivatedFilter.click();
           const row = campaignsPage.main.getByRole('table').getByRole('row').filter({ has: page.getByText(createdId, { exact: true }) });
           await expect(row).toHaveCount(1);
-          await row.getByRole('button').click();
-          const detail = page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/campaigns/${createdId}/`));
-          await page.getByRole('menu').getByRole('menuitem', { name: 'View', exact: true }).click();
-          const record = (await (await detail).json()).data;
-          finalStatus = record.status;
-          console.log('Retained Quest diagnostic:', JSON.stringify({ id: record.id, name: record.name, status: record.status, tasks: record.tasks }));
-          await campaignsPage.closeCampaignDetails();
+          if (finalStatus === 'deactivated') {
+            await expect(row.getByText(createdId, { exact: true })).toBeVisible();
+            await expect(row.getByText(campaignName, { exact: true })).toBeVisible();
+            const status = row.getByRole('cell', { name: /^deactivated$/i });
+            await expect(status).toBeVisible();
+            console.log('Retained Quest diagnostic:', JSON.stringify({
+              id: createdId, name: campaignName, status: (await status.innerText()).trim()
+            }));
+          } else {
+            await row.getByRole('button').click();
+            const detail = page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/campaigns/${createdId}/`));
+            await page.getByRole('menu').getByRole('menuitem', { name: 'View', exact: true }).click();
+            const record = (await (await detail).json()).data;
+            finalStatus = record.status;
+            console.log('Retained Quest diagnostic:', JSON.stringify({ id: record.id, name: record.name, status: record.status, tasks: record.tasks }));
+            await campaignsPage.closeCampaignDetails();
+          }
         } catch (error) { console.log('Read-only diagnosis:', error instanceof Error ? error.message : 'unavailable'); }
       }
       const result = { campaignName, id: createdId, finalStatus, submissions, startValue, endValue };

@@ -790,7 +790,7 @@ export class CampaignsPage {
     const result = await response.json();
     expect(result.status).toBe(true);
     expect(result.data).toHaveLength(1);
-    console.log('Drop runtime eligibility:', JSON.stringify({ username, eligible: result.data[0].eligible }));
+    console.log('Streamer runtime eligibility:', JSON.stringify({ username, eligible: result.data[0].eligible }));
     expect(result.data[0].eligible, `${username} must currently be eligible; never bypass an existing campaign`).toBe(true);
     await this.expectConfigurationLoaded();
     await this.expectDefaultCountryAndAge();
