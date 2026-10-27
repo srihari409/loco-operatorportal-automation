@@ -6,6 +6,10 @@ export type ExpectedStreamerRow = {
   activeFeatures: string;
 };
 
+export type WhitelistRecord = {
+  id: string; streamer_name: string; whitelist_status: string; whitelist_level: string;
+};
+
 export class StreamersPage {
   constructor(private readonly page: Page) {}
 
@@ -84,11 +88,8 @@ export class StreamersPage {
     ]);
   }
 
-  async loadWhitelistRecords(operatorId: string): Promise<Array<{
-    id: string; streamer_name: string; whitelist_status: string; whitelist_level: string;
-  }>> {
-    type Record = { id: string; streamer_name: string; whitelist_status: string; whitelist_level: string };
-    let body: { success: boolean; data: Record[]; next?: string } | undefined;
+  async loadWhitelistRecords(operatorId: string, navigate: () => Promise<unknown> = () => this.goto()): Promise<WhitelistRecord[]> {
+    let body: { success: boolean; data: WhitelistRecord[]; next?: string } | undefined;
     const started = new Set<Request>();
     const matches = (request: Request) => request.method() === 'GET' &&
       new URL(request.url()).pathname === `/api/v1/operator/${operatorId}/streamers/`;
@@ -105,7 +106,7 @@ export class StreamersPage {
           return true;
         } catch { return false; }
       });
-      await this.goto();
+      await navigate();
       const response = await ready;
       expect(response.ok()).toBe(true);
       expect(body?.success).toBe(true);
@@ -158,13 +159,60 @@ export class StreamersPage {
     await this.expectLoaded();
   }
 
-  async expectPendingWhitelist(operatorId: string, username: string, uid: string, level: 'operator' | 'org'): Promise<void> {
-    const records = await this.loadWhitelistRecords(operatorId);
+  async expectPendingWhitelist(operatorId: string, username: string, uid: string, level: 'operator' | 'org', snapshot?: readonly WhitelistRecord[]): Promise<void> {
+    const records = snapshot ?? await this.loadWhitelistRecords(operatorId);
     const matches = records.filter(r => r.id === uid || r.streamer_name === username);
     expect(matches).toHaveLength(1);
     expect(matches[0]).toMatchObject({ id: uid, streamer_name: username, whitelist_status: 'whitelisting_pending', whitelist_level: level });
     await this.searchStreamer(username);
     await this.expectStreamerRow(username, { status: 'Whitelisting Pending', liveViewers: 0, activeFeatures: 'No features active' });
+  }
+
+  private get statusFilterControl() {
+    return this.main.getByText('Filters:', { exact: true }).locator('..').getByRole('combobox');
+  }
+
+  async expectStatusFilterOptions(): Promise<void> {
+    await this.statusFilterControl.click();
+    const listbox = this.page.getByRole('listbox');
+    await expect(listbox.getByRole('option')).toHaveCount(5);
+    for (const status of ['All Status', 'Live', 'Offline', 'Whitelisting Pending', 'Rejected']) {
+      await expect(listbox.getByRole('option', { name: status, exact: true })).toBeVisible();
+    }
+    await listbox.press('Escape');
+    await expect(listbox).toBeHidden();
+  }
+
+  async selectStatusFilter(status: 'All Status' | 'Live' | 'Offline' | 'Whitelisting Pending' | 'Rejected'): Promise<void> {
+    await this.statusFilterControl.click();
+    await this.page.getByRole('listbox').getByRole('option', { name: status, exact: true }).click();
+    await expect(this.statusFilterControl).toHaveText(status);
+  }
+
+  async expectVisibleStreamerNames(names: readonly string[]): Promise<void> {
+    await expect(this.main.getByRole('table').locator('tbody').getByRole('row')).toHaveCount(names.length);
+    for (const name of names) await expect(this.getStreamerRow(name)).toHaveCount(1);
+  }
+
+  async expectNoStreamersFound(): Promise<void> {
+    await expect(this.main.getByText('No streamers found', { exact: true })).toBeVisible();
+    await this.expectVisibleStreamerNames([]);
+  }
+
+  async expectLookupNotFound(): Promise<void> {
+    await expect(this.addStreamerDialog.getByText('Streamer not found', { exact: true })).toBeVisible();
+    await expect(this.validateUserButton).toBeEnabled();
+    await expect(this.addStreamerDialog.getByText('User found!', { exact: true })).toHaveCount(0);
+    await expect(this.addStreamerDialog.getByRole('button', { name: 'Whitelist Streamer', exact: true })).toHaveCount(0);
+  }
+
+  async expectEmptyLookupState(): Promise<void> {
+    await this.expectProfileLinkEmpty();
+    await this.expectValidateUserDisabled();
+    await expect(this.addStreamerDialog.getByText('User found!', { exact: true })).toHaveCount(0);
+    await expect(this.addStreamerDialog.getByText('Streamer not found', { exact: true })).toHaveCount(0);
+    await expect(this.addStreamerDialog.getByRole('radio')).toHaveCount(0);
+    await expect(this.addStreamerDialog.getByRole('button', { name: 'Whitelist Streamer', exact: true })).toHaveCount(0);
   }
 
   async openAddStreamerForm(): Promise<void> {

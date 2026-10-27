@@ -18,7 +18,7 @@ test.describe('Operator Portal Add streamer form', () => {
     await streamersPage.expectLoaded();
   });
 
-  test('OP-STREAMER-TC-002 @sanity @streamers Verify if operator admin is able to validate an existing streamer profile', async ({ streamersPage }, testInfo) => {
+  test('OP-STREAMER-TC-002 @sanity @regression @readonly @streamers Verify if operator admin is able to validate an existing streamer profile', async ({ streamersPage }, testInfo) => {
     annotateZephyr(testInfo, 'OP-STREAMER-TC-002');
     const profileLink = 'loco.com/streamers/Grim.Enigma409';
 
@@ -36,7 +36,7 @@ test.describe('Operator Portal Add streamer form', () => {
     await streamersPage.expectLoaded();
   });
 
-  test('OP-STREAMER-TC-003 @sanity @streamers @operator-level Verify pending Operator-level streamer request is visible across brands', async ({ brandsPage, streamersPage, authenticatedPage }, testInfo) => {
+  test('OP-STREAMER-TC-003 @sanity @regression @readonly @streamers @operator-level Verify pending Operator-level streamer request is visible across brands', async ({ brandsPage, streamersPage, authenticatedPage }, testInfo) => {
     test.setTimeout(120_000);
     annotateZephyr(testInfo, 'OP-STREAMER-TC-003');
     const username = 'Grim.Enigma409';

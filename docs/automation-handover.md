@@ -1007,3 +1007,14 @@ Brand creation TC-002 gained only `@regression`, retains `@mutation` and its
 existing guards/steps, and was not executed. Package scripts and existing
 smoke/sanity behavior remain unchanged. No Brand or draft was created, edited or
 deactivated. The full regression suite was not run.
+
+## Read-only Streamer regression — 26 October 2026
+
+See [Streamer regression](streamer-regression.md) for reused TC-002/TC-003,
+new read-only TC-006 through TC-009, supported validation/search/scope controls,
+exact protected pending UID/scope fixtures and individual passing results. No
+TC-004/TC-005 execution, request submission, approval, deletion or reset occurred.
+UID/scope assertions use the normal listing response; no request-details modal
+is falsely claimed. Package scripts, shared guards and existing steps remain
+unchanged. Full regression discovery remains a mix of read-only and mutation
+cases and is not an instruction to execute the combined suite.
