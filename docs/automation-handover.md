@@ -1018,3 +1018,20 @@ UID/scope assertions use the normal listing response; no request-details modal
 is falsely claimed. Package scripts, shared guards and existing steps remain
 unchanged. Full regression discovery remains a mix of read-only and mutation
 cases and is not an instruction to execute the combined suite.
+
+## Read-only Campaign configuration regression — 27 October 2026
+
+See [Campaign configuration regression](campaign-configuration-regression.md)
+for TC-018–021, observed scheduling gaps, alternate timezone retention,
+custom Watch duration and two-task configuration/removal. Preview is date-only,
+so timestamp conversion is not claimed. A second approved eligible streamer is
+unavailable; genuine multiple-streamer selection remains blocked. Existing
+TC-003 and TC-007–010 are reused through helpers rather than duplicated or rerun.
+The new spec blocks portal API writes and verifies discarded unique draft names
+against the reloaded listing. No mutation suite or Streamer TC-004/005 is run.
+All four new cases passed separately (setup plus one case per command), with one
+worker and zero retries. Successful runs verified draft discard and unchanged
+reloaded listings; no portal API write was attempted. Typecheck, regression
+discovery (29 tests in 12 files) and diff check passed. The feature document
+preserves the initial read-only TC-018 failures and the resulting date-format,
+discard-prompt and navigation-response fixes. No combined suite or commit ran.

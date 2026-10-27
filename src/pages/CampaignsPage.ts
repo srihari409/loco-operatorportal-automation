@@ -1,4 +1,4 @@
-import { expect, type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator, type Request } from '@playwright/test';
 
 export type CampaignType = 'LOCO REWARDS' | 'LOCO DROPS' | 'LOCO BATTLES';
 export type CampaignPrerequisiteAction = 'Add Streamers' | 'Add Rewards';
@@ -158,7 +158,9 @@ export class CampaignsPage {
   }
 
   get taskPanel() {
-    return this.main.getByRole('tabpanel', { name: 'Task 1', exact: true });
+    // Only the selected tab's panel is exposed. Existing single-task flows
+    // still use Task 1; task-selection helpers can now reuse the same controls.
+    return this.main.getByRole('tabpanel');
   }
 
   async continueFromCampaignType(): Promise<void> {
@@ -279,6 +281,39 @@ export class CampaignsPage {
     await this.customWatchDurationDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(this.customWatchDurationDialog).toHaveCount(0);
     await expect(this.taskPanel).toBeVisible();
+  }
+
+  async confirmCustomWatchDuration(): Promise<void> {
+    await this.customWatchDurationDialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(this.customWatchDurationDialog).toHaveCount(0);
+  }
+
+  async selectTask(number: number): Promise<void> {
+    const tab = this.main.getByRole('tab', { name: `Task ${number}`, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(this.main.getByRole('tabpanel', { name: `Task ${number}`, exact: true })).toBeVisible();
+  }
+
+  async addSecondTask(): Promise<void> {
+    await expect(this.main.getByRole('tab')).toHaveCount(1);
+    await this.main.getByRole('button', { name: 'Add Task', exact: true }).click();
+    await expect(this.main.getByRole('tab')).toHaveCount(2);
+    await this.selectTask(2);
+    await expect(this.main.getByText('1 of 2 tasks configured', { exact: true })).toBeVisible();
+    await this.expectMechanicsContinueDisabled();
+  }
+
+  async expectBothTasksConfigured(): Promise<void> {
+    await expect(this.main.getByText('2 of 2 tasks configured', { exact: true })).toBeVisible();
+    await this.expectContinueEnabled();
+  }
+
+  async removeSecondTask(): Promise<void> {
+    await this.main.getByRole('button', { name: 'Remove task 2', exact: true }).click();
+    await expect(this.main.getByRole('tab')).toHaveCount(1);
+    await expect(this.main.getByRole('button', { name: /^Remove task / })).toHaveCount(0);
+    await this.selectTask(1);
   }
 
   private taskStreamerCard(username: string) {
@@ -585,6 +620,40 @@ export class CampaignsPage {
     await expect(timezone.locator('option:checked')).toHaveText('UTC+00:00 - Coordinated Universal Time');
   }
 
+  async selectTimezone(label: string): Promise<void> {
+    await this.configurationSection.locator('select').selectOption({ label });
+    await this.expectTimezoneSelected(label);
+  }
+
+  async expectTimezoneSelected(label: string): Promise<void> {
+    await expect(this.configurationSection.locator('select option:checked')).toHaveText(label);
+  }
+
+  async expectScheduleValues(startValue: string, endValue: string): Promise<void> {
+    await expect(this.scheduleInput('Start Date*')).toHaveValue(startValue);
+    await expect(this.scheduleInput('End Date*')).toHaveValue(endValue);
+  }
+
+  async expectPastStartUnconstrained(): Promise<void> {
+    await expect(this.scheduleInput('Start Date*')).not.toHaveAttribute('min', /.+/);
+    await expect.poll(() => this.scheduleInput('Start Date*').evaluate(input => (input as HTMLInputElement).validity.valid)).toBe(true);
+    await this.expectConfigurationContinueEnabled();
+  }
+
+  async expectEndBeforeStartNativeConstraint(startValue: string): Promise<void> {
+    const end = this.scheduleInput('End Date*');
+    await expect(end).toHaveAttribute('min', startValue);
+    await expect.poll(() => end.evaluate(input => (input as HTMLInputElement).validity.rangeUnderflow)).toBe(true);
+    // Observed product gap: Continue remains enabled despite native invalidity.
+    await this.expectConfigurationContinueEnabled();
+  }
+
+  async backFromPreviewToConfiguration(): Promise<void> {
+    await expect(this.previewSection).toBeVisible();
+    await this.main.getByRole('button', { name: 'Back', exact: true }).click();
+    await this.expectConfigurationLoaded();
+  }
+
   async expectTimezoneOptions(): Promise<void> {
     // Native option labels use a hyphen separator in the inspected DOM.
     await expect(this.configurationSection.locator('select').getByRole('option')).toHaveText([
@@ -666,6 +735,16 @@ export class CampaignsPage {
     return this.previewSection.getByText(label, { exact: true }).locator('..');
   }
 
+  async expectPreviewScheduleDates(startValue: string, endValue: string): Promise<void> {
+    // The portal's en-US calendar summary omits leading zeroes.
+    const format = (value: string) => `${Number(value.slice(5, 7))}/${Number(value.slice(8, 10))}/${value.slice(0, 4)}`;
+    await expect(this.previewSummaryRow('Schedule').getByText(`${format(startValue)} - ${format(endValue)}`, { exact: true })).toBeVisible();
+  }
+
+  async expectWatchPreviewDuration(minutes: number): Promise<void> {
+    await expect(this.previewSummaryRow('Duration').getByText(`${minutes} minutes`, { exact: true })).toBeVisible();
+  }
+
   async expectPreviewLoaded(): Promise<void> {
     await expect(this.page).toHaveURL(/\/dashboard\/campaigns\/new\/$/);
     await expect(this.previewSection).toBeVisible();
@@ -674,10 +753,6 @@ export class CampaignsPage {
   }
 
   async expectPreviewSummary(expectedData: CampaignPreviewSummary): Promise<void> {
-    const formatDate = (value: string) => {
-      const [year, month, day] = value.slice(0, 10).split('-');
-      return `${month}/${day}/${year}`;
-    };
     const fields = {
       Brand: expectedData.brand,
       'Campaign Name': expectedData.campaignName,
@@ -686,12 +761,12 @@ export class CampaignsPage {
       'Quest Type': expectedData.questType,
       Reward: expectedData.rewardName,
       Streamers: expectedData.streamers,
-      'Age Restrictions by Country': expectedData.ageRestrictions,
-      Schedule: `${formatDate(expectedData.startValue)} - ${formatDate(expectedData.endValue)}`
+      'Age Restrictions by Country': expectedData.ageRestrictions
     };
     for (const [label, value] of Object.entries(fields)) {
       await expect(this.previewSummaryRow(label).getByText(value, { exact: true })).toBeVisible();
     }
+    await this.expectPreviewScheduleDates(expectedData.startValue, expectedData.endValue);
     const livePreview = this.main.getByRole('heading', { name: 'Live Preview', exact: true, level: 3 })
       .locator('..').locator('..');
     await expect(livePreview.getByText(expectedData.rewardValue, { exact: true })).toBeVisible();
@@ -1208,6 +1283,18 @@ export class CampaignsPage {
     await this.returnFromConfigurationToListing();
   }
 
+  async discardUnsavedCampaignFromAnyStep(): Promise<void> {
+    await this.main.getByRole('button', { name: 'Back to Campaigns', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Do you want to save this campaign as a Draft?', exact: true });
+    await expect.poll(async () => (await dialog.count()) > 0 || (await this.heading.count()) > 0).toBe(true);
+    if (await dialog.count()) {
+      // Observed Cancel discards the unsaved campaign; never Save As Draft.
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await this.expectLoaded();
+  }
+
   async expectActiveCampaignsZero(): Promise<void> {
     await expect(this.main.getByRole('heading', { name: 'Active Campaigns', exact: true, level: 3 })).toBeVisible();
     await expect(this.main.getByRole('heading', { name: '0', exact: true, level: 2 })).toBeVisible();
@@ -1227,41 +1314,54 @@ export class CampaignsPage {
 
   async expectListingReadyAfter(action: () => Promise<void>): Promise<void> {
     // Register both waits before navigation; the table and summary load separately.
-    const campaignsResponse = this.page.waitForResponse(response => {
-      const url = new URL(response.url());
-      return response.request().method() === 'GET' &&
-        /^\/api\/v1\/operator\/[^/]+\/campaigns\/$/.test(url.pathname) &&
-        url.searchParams.get('status') === 'draft,live,scheduled,active,ended,completed,failed,in_progress';
-    });
-    const analyticsResponse = this.page.waitForResponse(async response => {
-      const url = new URL(response.url());
-      if (response.request().method() !== 'GET' ||
-        !/^\/api\/v1\/operator\/[^/]+\/analytics\/$/.test(url.pathname) ||
-        url.searchParams.get('date_range') !== '30d' ||
-        !url.searchParams.get('metrics')?.split(',').includes('campaigns')) {
-        return false;
+    // Consume complete bodies in the predicates, before navigation can cancel
+    // hydration responses. Ignore revalidation started by the preceding page.
+    const started = new Set<Request>();
+    const track = (request: Request) => { started.add(request); };
+    this.page.on('request', track);
+    let listing: { success: boolean; data: unknown[] } | undefined;
+    let summary: { success: boolean; data?: { campaign_metrics?: { total_active_campaigns?: number } } } | undefined;
+    try {
+      const campaignsResponse = this.page.waitForResponse(async response => {
+        const url = new URL(response.url());
+        if (!(started.has(response.request()) && response.request().method() === 'GET' &&
+          /^\/api\/v1\/operator\/[^/]+\/campaigns\/$/.test(url.pathname) &&
+          url.searchParams.get('status') === 'draft,live,scheduled,active,ended,completed,failed,in_progress')) return false;
+        if (!response.ok()) return true;
+        try { listing = await response.json(); return true; } catch { return false; }
+      });
+      const analyticsResponse = this.page.waitForResponse(async response => {
+        const url = new URL(response.url());
+        if (!started.has(response.request()) || response.request().method() !== 'GET' ||
+          !/^\/api\/v1\/operator\/[^/]+\/analytics\/$/.test(url.pathname) ||
+          url.searchParams.get('date_range') !== '30d' ||
+          !url.searchParams.get('metrics')?.split(',').includes('campaigns')) {
+          return false;
+        }
+        const campaigns = await campaignsResponse;
+        if (url.pathname !== new URL(campaigns.url()).pathname.replace(/campaigns\/$/, 'analytics/')) return false;
+        if (!response.ok()) return true;
+        try { summary = await response.json(); return true; } catch { return false; }
+      });
+      const [campaigns, analytics] = await Promise.all([campaignsResponse, analyticsResponse, action()]);
+      expect(campaigns.ok()).toBe(true);
+      expect(analytics.ok()).toBe(true);
+      expect(listing?.success).toBe(true);
+      expect(Array.isArray(listing?.data)).toBe(true);
+      expect(summary?.success).toBe(true);
+      const count = summary?.data?.campaign_metrics?.total_active_campaigns;
+      expect(Number.isInteger(count) && count! >= 0).toBe(true);
+      await this.expectLoaded();
+      await expect(this.activeCampaignCount).toHaveText(String(count));
+      if (listing!.data.length === 0) {
+        await this.expectEmptyState();
+        await expect(this.main.getByRole('table')).toHaveCount(0);
+      } else {
+        await expect(this.main.getByRole('table')).toBeVisible();
+        await expect(this.main.getByRole('table').locator('tbody').getByRole('row')).not.toHaveCount(0);
       }
-      const campaigns = await campaignsResponse;
-      return url.pathname === new URL(campaigns.url()).pathname.replace(/campaigns\/$/, 'analytics/');
-    });
-    const [campaigns, analytics] = await Promise.all([campaignsResponse, analyticsResponse, action()]);
-    expect(campaigns.ok()).toBe(true);
-    expect(analytics.ok()).toBe(true);
-    const listing = await campaigns.json();
-    const summary = await analytics.json();
-    expect(listing.success).toBe(true);
-    expect(Array.isArray(listing.data)).toBe(true);
-    expect(summary.success).toBe(true);
-    const count = summary.data?.campaign_metrics?.total_active_campaigns;
-    expect(Number.isInteger(count) && count >= 0).toBe(true);
-    await this.expectLoaded();
-    await expect(this.activeCampaignCount).toHaveText(String(count));
-    if (listing.data.length === 0) {
-      await this.expectEmptyState();
-      await expect(this.main.getByRole('table')).toHaveCount(0);
-    } else {
-      await expect(this.main.getByRole('table')).toBeVisible();
-      await expect(this.main.getByRole('table').locator('tbody').getByRole('row')).not.toHaveCount(0);
+    } finally {
+      this.page.off('request', track);
     }
   }
 
