@@ -162,3 +162,39 @@ test('OP-CAMPAIGN-TC-021 @regression @campaigns @readonly Verify second Quest ta
   await campaignsPage.expectWatchLivePreview(watch);
   await campaignsPage.discardCampaignDraftFromPreview();
 });
+
+test('OP-CAMPAIGN-TC-025 @regression @campaigns @readonly Verify country removal recovery and retained targeting without publishing', async ({ campaignDraft, campaignsPage }, testInfo) => {
+  annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-025');
+  const dates = schedule();
+  await campaignsPage.configureLinkAccountTask(campaignDraft.name, approved.rewards.linkAccount.name);
+  await campaignsPage.continueToConfiguration();
+  await campaignsPage.removeTargetCountry(scenarios.targeting.country);
+  await campaignsPage.selectTargetCountry(scenarios.targeting.country);
+  await campaignsPage.fillDynamicSchedule(dates.start, dates.end);
+  await campaignsPage.main.getByRole('button', { name: 'Back', exact: true }).click();
+  await campaignsPage.continueToConfiguration();
+  await campaignsPage.expectTargetCountryAndAge(scenarios.targeting.country, scenarios.targeting.age);
+  await campaignsPage.expectScheduleValues(dates.start, dates.end);
+  await campaignsPage.continueToPreview();
+  await campaignsPage.expectPreviewAgeRestriction(scenarios.targeting.country, scenarios.targeting.age);
+  await campaignsPage.discardCampaignDraftFromPreview();
+});
+
+test('OP-CAMPAIGN-TC-026 @regression @campaigns @readonly Verify changed minimum age persists through Back and Preview', async ({ campaignDraft, campaignsPage }, testInfo) => {
+  annotateZephyr(testInfo, 'OP-CAMPAIGN-TC-026');
+  const dates = schedule();
+  await campaignsPage.configureLinkAccountTask(campaignDraft.name, approved.rewards.linkAccount.name);
+  await campaignsPage.continueToConfiguration();
+  await campaignsPage.selectTargetMinimumAge('21+');
+  await campaignsPage.fillDynamicSchedule(dates.start, dates.end);
+  await campaignsPage.main.getByRole('button', { name: 'Back', exact: true }).click();
+  await campaignsPage.continueToConfiguration();
+  await campaignsPage.expectTargetCountryAndAge(scenarios.targeting.country, '21+');
+  await campaignsPage.continueToPreview();
+  await campaignsPage.expectPreviewAgeRestriction(scenarios.targeting.country, '21+');
+  await campaignsPage.backFromPreviewToConfiguration();
+  await campaignsPage.selectTargetMinimumAge('22+');
+  await campaignsPage.continueToPreview();
+  await campaignsPage.expectPreviewAgeRestriction(scenarios.targeting.country, '22+');
+  await campaignsPage.discardCampaignDraftFromPreview();
+});

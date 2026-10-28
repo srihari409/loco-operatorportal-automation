@@ -135,3 +135,7 @@ Typecheck, `npm run test:regression -- --list` (29 tests in 12 files) and
 `git diff --check` passed. No combined suite, mutation test, Streamer TC-004/005
 or existing Campaign TC-003/007–010 was run. Package scripts, test-data config,
 shared mutation guards and `.env` were unchanged. No commit was made.
+
+The later country-removal and minimum-age read-only cases TC-025/026, including
+their unsupported alternate-country/language controls, are recorded in
+[Campaign targeting regression](campaign-targeting-regression.md).

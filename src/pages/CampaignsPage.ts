@@ -670,6 +670,38 @@ export class CampaignsPage {
     await expect(this.configurationSection.getByRole('combobox').filter({ hasText: /^18\+$/ })).toBeVisible();
   }
 
+  async removeTargetCountry(country: string): Promise<void> {
+    const chip = this.configurationSection.getByRole('button', { name: country, exact: true });
+    await expect(chip).toBeVisible();
+    await chip.locator('button').click();
+    await expect(this.configurationSection.getByText('Please select at least one country', { exact: true })).toBeVisible();
+    await expect(this.configurationSection.getByRole('combobox').filter({ hasText: /^\d+\+$/ })).toHaveCount(0);
+  }
+
+  async selectTargetCountry(country: string): Promise<void> {
+    await this.configurationSection.getByRole('button', { name: 'Open country selector', exact: true }).click();
+    await this.configurationSection.getByRole('button', { name: country, exact: true }).click();
+    await expect(this.configurationSection.getByRole('button', { name: country, exact: true })).toBeVisible();
+    await expect(this.configurationSection.getByText('Please select at least one country', { exact: true })).toBeHidden();
+  }
+
+  async selectTargetMinimumAge(age: string): Promise<void> {
+    const combo = this.configurationSection.getByRole('combobox').filter({ hasText: /^\d+\+$/ });
+    await combo.click();
+    await this.page.getByRole('listbox').getByRole('option', { name: age, exact: true }).click();
+    await expect(combo).toHaveText(age);
+  }
+
+  async expectTargetCountryAndAge(country: string, age: string): Promise<void> {
+    await expect(this.configurationSection.getByRole('button', { name: country, exact: true })).toBeVisible();
+    await expect(this.configurationSection.getByRole('combobox').filter({ hasText: /^\d+\+$/ })).toHaveText(age);
+  }
+
+  async expectPreviewAgeRestriction(country: string, age: string): Promise<void> {
+    await expect(this.previewSummaryRow('Age Restrictions by Country')
+      .getByText(`${country} ${age}`, { exact: true })).toBeVisible();
+  }
+
   async expectScheduleFieldsEmpty(): Promise<void> {
     for (const label of ['Start Date*', 'End Date*'] as const) {
       const input = this.scheduleInput(label);
