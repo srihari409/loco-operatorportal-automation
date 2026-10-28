@@ -1035,3 +1035,56 @@ reloaded listings; no portal API write was attempted. Typecheck, regression
 discovery (29 tests in 12 files) and diff check passed. The feature document
 preserves the initial read-only TC-018 failures and the resulting date-format,
 discard-prompt and navigation-response fixes. No combined suite or commit ran.
+
+## Independent guarded Brand lifecycle — 27 October 2026
+
+[Brand lifecycle regression](brand-lifecycle-regression.md) documents new
+`OP-BRAND-TC-008 @regression @brands @mutation`, its independent ownership guard,
+organization verification, Description/HEX-only update and association preflight.
+The one authorized run failed before creation: a guard compared a public logo
+URL against a relative storage key. No Brand ID was created; edit/deactivation
+were not reached. One uploaded logo asset remains. The guard and telemetry
+classification were corrected and checked offline, without rerunning the case.
+Static checks and discovery (30 tests in 13 files) passed; no existing Brand,
+association or `.env` was changed. Full lifecycle validation remains outstanding.
+
+The separately authorized corrected TC-008 validation created **Brand 100420**,
+`Auto.Brand.Lifecycle.20261027.153815.15eae160`, HTTP 200. The test then failed on
+the creation response's absent status field; read-only teardown confirmed the
+Brand is live and unedited with HEX `#FF6A00`. Association preflight, edit and
+deactivation did not run. The receipt assertion was corrected with typecheck/diff
+checks only, and the test remains `@unvalidated`. Do not rerun or manually continue
+writes on this retained Brand. No existing Brand/association or `.env` was changed.
+
+The subsequent isolated TC-008 validation created **100421**,
+`Auto.Brand.Lifecycle.20261027.173503.5befd048`, verified dev organization/live
+identity and empty campaign/reward/streamer associations, and edited only
+Description/HEX (HTTP 200). Saved values and unchanged remaining fields passed
+reload verification. The test then hit its default 60-second body deadline
+during the second association preflight; deactivation was not reached. Read-only
+teardown confirmed **live**, updated Description and HEX **#1E90FF**. One creation,
+one edit and zero deactivations occurred, with no guard violations. The timeout
+declaration was moved from the separate fixture timer to the test body, without
+another portal run. `@unvalidated` remains; retain 100421 without continuing writes.
+
+The user subsequently authorized one exact-record continuation on **100421**.
+Fresh reload/identity checks verified organization `SSRJ2Q7SEBC2`, live edited
+values and empty campaign/reward/streamer associations. One UI-confirmed DELETE
+returned HTTP 200, `{"message":"Operator deactivated successfully","success":true}`.
+Read-only exact-ID GET confirms **deactivated**, edited values retained; post-write
+dependency reads are empty. The normal Deactivated listing API/UI still omits the
+record, so listing verification is blocked. No second write, TC-008 rerun or new
+Brand creation occurred. This continuation is not a passing end-to-end test;
+`@unvalidated` remains. The 180-second test-body budget was reviewed and left
+unchanged; resolve the detail/listing inconsistency before another fresh run.
+
+### Brand lifecycle closure and next Reward scope — 28 October 2026
+
+TC-008 is **blocked and unvalidated**. Brand 100421 is deactivated by exact-ID
+details GET but absent from the Deactivated UI and `status=deactivated` listing.
+Its creation and edit/persistence passed inside a failed automated run;
+deactivation was verified only by a separate controlled continuation. The test
+is statically skipped and routine regression discovery excludes `@blocked`.
+Do not treat this as a passing TC-008 result or reuse retained Brands
+100420/100421 for writes. See [Brand lifecycle](brand-lifecycle-regression.md)
+and [Reward type lifecycle plan](reward-type-lifecycle-plan.md).
