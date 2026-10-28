@@ -1,4 +1,17 @@
 import { expect, type Page } from '@playwright/test';
+import { businessSmokeData } from '../config/test-data';
+
+export type BrandRecord = {
+  id: string; name: string; status: string; description: string; logo: string; hex_color_code: string;
+  [key: string]: unknown;
+};
+
+export type BrandAssociations = {
+  brandId: string;
+  campaigns: Record<string, unknown>[];
+  rewards: Record<string, unknown>[];
+  streamers: Record<string, unknown>[];
+};
 
 export type CreateBrandDetails = {
   brandName: string;
@@ -15,6 +28,7 @@ export type ExpectedBrandDetails = CreateBrandDetails & {
 };
 
 export class BrandsPage {
+  private readonly ownedBrands = new Map<string, string>();
   constructor(private readonly page: Page) {}
 
   get main() {
@@ -320,5 +334,144 @@ export class BrandsPage {
       .locator('..').getByRole('button').click();
     await expect(this.brandDetailsDialog).toHaveCount(0);
     await this.expectLoaded();
+  }
+
+  private async captureBrandReply<T>(method: string, pathname: string, action: () => Promise<unknown>, statusQuery?: string): Promise<{ httpStatus: number; body: T }> {
+    let body: T | undefined;
+    const captured = this.page.waitForResponse(async response => {
+      const url = new URL(response.url());
+      if (response.request().method() !== method || url.origin !== businessSmokeData.apiOrigin ||
+        url.pathname !== pathname || (statusQuery !== undefined && url.searchParams.get('status') !== statusQuery)) return false;
+      // Owned deactivation checks HTTP success and then the exact ID in the
+      // reloaded listing. It needs no body; a valid 204 must not time out here.
+      if (method === 'DELETE') { body = null as T; return true; }
+      try { body = await response.json(); return true; } catch { return false; }
+    });
+    const [response] = await Promise.all([captured, action()]);
+    expect(response.ok(), `${method} ${pathname}`).toBe(true);
+    expect(body).toBeDefined();
+    return { httpStatus: response.status(), body: body! };
+  }
+
+  async submitOwnedBrandCreation(name: string): Promise<{ id: string; name: string }> {
+    expect(name.startsWith('Auto.Brand.Lifecycle.')).toBe(true);
+    const { body } = await this.captureBrandReply<{ success: boolean; data: { id: string; name: string; status?: string } }>(
+      'POST', '/api/v1/operator/', () => this.submitCreateBrand());
+    expect(body.success).toBe(true);
+    expect(body.data.name).toBe(name);
+    if (body.data.status !== undefined) expect(body.data.status).toBe('live');
+    const id = String(body.data.id);
+    expect(id).toMatch(/^\d+$/);
+    expect(['100414', '100419']).not.toContain(id);
+    this.ownedBrands.set(id, name);
+    return { ...body.data, id };
+  }
+
+  private expectOwnedBrand(id: string, name: string): void {
+    expect(this.ownedBrands.get(id), 'Only a Brand captured from this instance’s successful creation can be changed').toBe(name);
+    expect(['100414', '100419']).not.toContain(id);
+  }
+
+  async expectOwnedBrandListing(id: string, name: string, status: 'live' | 'deactivated'): Promise<void> {
+    this.expectOwnedBrand(id, name);
+    const records = await this.captureBrandListingAfter(status === 'live' ? 'Active' : 'Deactivated', async () => {
+      await this.goto();
+      await this.expectLoaded();
+      if (status === 'deactivated') await this.deactivatedFilter.click();
+    });
+    const matches = records.filter(record => String(record.id) === id || record.name === name);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({ name, status });
+    expect(String(matches[0].id)).toBe(id);
+  }
+
+  async readOwnedBrandDetails(id: string, name: string, expected?: ExpectedBrandDetails): Promise<BrandRecord> {
+    this.expectOwnedBrand(id, name);
+    const { body } = await this.captureBrandReply<{ success: boolean; data: BrandRecord }>(
+      'GET', `/api/v1/operator/${id}/`, () => this.openBrandDetails(name));
+    expect(body.success).toBe(true);
+    expect(String(body.data.id)).toBe(id);
+    expect(body.data.name).toBe(name);
+    if (expected) await this.expectBrandDetails(expected);
+    await this.closeBrandDetails();
+    return body.data;
+  }
+
+  async readOwnedBrandAssociations(id: string, name: string): Promise<BrandAssociations> {
+    this.expectOwnedBrand(id, name);
+    await this.expectBrandContextSelected(name);
+    const normalize = (reply: { success: boolean; data: unknown; next?: unknown; pagination?: unknown; has_more?: unknown }, nullable: boolean) => {
+      expect(reply.success).toBe(true);
+      expect(reply.next ?? '').toBe('');
+      expect(reply.pagination, 'Unknown pagination cannot prove an exhaustive preflight').toBeUndefined();
+      expect(reply.has_more ?? false).toBe(false);
+      if (nullable && reply.data === null) return [];
+      expect(Array.isArray(reply.data)).toBe(true);
+      return reply.data as Record<string, unknown>[];
+    };
+    type ListReply = Parameters<typeof normalize>[0];
+    const campaignsPath = `/api/v1/operator/${id}/campaigns/`;
+    const activeCampaigns = await this.captureBrandReply<ListReply>('GET', campaignsPath,
+      () => this.page.goto('/dashboard/campaigns/'), 'draft,live,scheduled,active,ended,completed,failed,in_progress');
+    const inactiveCampaigns = await this.captureBrandReply<ListReply>('GET', campaignsPath,
+      () => this.main.getByRole('button', { name: 'Deactivated', exact: true }).click(), 'deactivated,deactivation_in_progress');
+    // Reward status lists are both prefetched: register both waits before navigating.
+    const rewardsPath = `/api/v1/operator/${id}/rewards/`;
+    const inactiveRewards = this.captureBrandReply<ListReply>('GET', rewardsPath, async () => {}, 'deactivated');
+    const [activeRewards, deactivatedRewards] = await Promise.all([
+      this.captureBrandReply<ListReply>('GET', rewardsPath, () => this.page.goto('/dashboard/rewards/'), 'live,draft'),
+      inactiveRewards
+    ]);
+    const streamers = await this.captureBrandReply<ListReply>('GET', `/api/v1/operator/${id}/streamers/`,
+      () => this.page.goto('/dashboard/streamers/'));
+    const result = {
+      brandId: id,
+      campaigns: [...normalize(activeCampaigns.body, true), ...normalize(inactiveCampaigns.body, true)],
+      rewards: [...normalize(activeRewards.body, false), ...normalize(deactivatedRewards.body, false)],
+      streamers: normalize(streamers.body, false)
+    };
+    await this.goto();
+    await this.expectLoaded();
+    return result;
+  }
+
+  async editOwnedBrandDescriptionAndHex(id: string, name: string, description: string, hex: string): Promise<number> {
+    this.expectOwnedBrand(id, name);
+    const before = await this.readOwnedBrandDetails(id, name);
+    expect(before.status).toBe('live');
+    const card = this.main.getByRole('button').filter({ has: this.page.getByRole('heading', { name, exact: true, level: 3 }) });
+    await expect(card).toHaveCount(1);
+    await card.locator('button').click();
+    await this.page.getByRole('menuitem', { name: /Edit$/ }).click();
+    await expect(this.main.getByRole('heading', { name: '+ Edit Brand', exact: true })).toBeVisible();
+    await expect(this.brandInput('name')).toHaveValue(name);
+    await this.fillBrandField('description', description);
+    await this.fillBrandField('themeColor', hex);
+    await this.main.getByRole('button', { name: 'Update Brand', exact: true }).click();
+    const confirmation = this.page.getByRole('dialog', { name: 'Brand Update Confirmation', exact: true });
+    await expect(confirmation).toBeVisible();
+    const { body, httpStatus } = await this.captureBrandReply<{ success: boolean }>('PUT', `/api/v1/operator/${id}/`,
+      () => confirmation.getByRole('button', { name: 'Confirm', exact: true }).click());
+    expect(body.success).toBe(true);
+    await expect(confirmation).toHaveCount(0);
+    await this.expectLoaded();
+    return httpStatus;
+  }
+
+  async deactivateOwnedBrand(id: string, name: string): Promise<number> {
+    this.expectOwnedBrand(id, name);
+    const before = await this.readOwnedBrandDetails(id, name);
+    expect(before.status).toBe('live');
+    const card = this.main.getByRole('button').filter({ has: this.page.getByRole('heading', { name, exact: true, level: 3 }) });
+    await expect(card).toHaveCount(1);
+    await card.locator('button').click();
+    await this.page.getByRole('menuitem', { name: 'Deactivate', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Deactivate Brand', exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Are you sure you want to deactivate this brand?', { exact: true })).toBeVisible();
+    const { httpStatus } = await this.captureBrandReply<unknown>('DELETE', `/api/v1/operator/${id}/`,
+      () => dialog.getByRole('button', { name: 'Deactivate', exact: true }).click());
+    await expect(dialog).toHaveCount(0);
+    return httpStatus;
   }
 }

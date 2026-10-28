@@ -134,3 +134,46 @@ Plus authentication setup: **19 executions discovered**, consisting of 12
 read-only business cases, 6 mutation cases and setup. Discovery is not execution.
 For read-only regression selection additionally exclude `@mutation`. No package
 script was changed to conceal or silently execute mutation coverage.
+
+## Independent lifecycle addition — 27 October 2026
+
+See [Brand lifecycle regression](brand-lifecycle-regression.md) for TC-008's
+captured-ID/dev-organization guards and association-gated deactivation policy.
+Its single controlled run failed before creation because of an overly strict
+logo guard; no Brand was created. The corrected implementation passed static
+and offline guard checks but was not rerun. This is not passing edit/deactivation
+coverage. Regression discovery now includes mutating TC-008; read-only selection
+must still exclude `@mutation`.
+
+A separately authorized corrected TC-008 run created Brand **100420**
+(`Auto.Brand.Lifecycle.20261027.153815.15eae160`, HTTP 200), then failed because
+the creation receipt omits status. It remains live with original Description/HEX;
+association preflight, edit and deactivation were not reached. Receipt handling
+was corrected without another run or manual write continuation. `@unvalidated`
+remains until a complete automated lifecycle passes; see the lifecycle document.
+
+The next separately authorized isolated TC-008 run created **100421**, verified
+its organization/live identity and empty initial associations, then successfully
+edited Description/HEX and verified reload. It failed at the default 60-second
+test-body deadline during the second association preflight, before deactivation.
+Brand 100421 remains live with HEX `#1E90FF`; no manual continuation or rerun was
+performed. The intended 180-second budget is now declared in the test body;
+`@unvalidated` remains. Full evidence is in the lifecycle document.
+
+A later explicitly authorized single-record continuation reloaded and verified
+100421's exact identity, organization, edited values and empty dependencies,
+then issued one successful deactivation (HTTP 200). Exact-ID GET now reports
+**deactivated** and post-write dependency reads remain empty. However the
+Deactivated listing API/UI returns no records after reload. This is separate
+deactivation evidence, not a passing TC-008 run. Keep `@unvalidated`; investigate
+the listing inconsistency before another fresh lifecycle execution.
+
+## Lifecycle milestone closure — 28 October 2026
+
+**Blocked, not passed.** Exact-ID details report Brand 100421 as deactivated,
+while the Deactivated UI is empty and `status=deactivated` listing returns
+`data: []` after reload. Creation and edit/persistence passed as stages of one
+failed TC-008 run; deactivation passed only in a separate controlled
+continuation. TC-008 retains `@unvalidated`, adds `@blocked`, and is statically
+skipped. Routine `test:regression` discovery excludes `@blocked` until the
+listing defect is resolved. No Brand write is authorized by this closure.

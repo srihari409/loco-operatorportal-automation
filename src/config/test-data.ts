@@ -87,3 +87,18 @@ export const businessSmokeData = {
     operatorLevel: { username: 'Brazen.Hellcat409', uid: '5X5MWG811F', profileLink: 'loco.com/streamers/Brazen.Hellcat409', notification: 'Whitelist request sent — pending streamer approval' },
   },
 } as const;
+
+// Independent Brand lifecycle: never use the retained shared/inspection Brands.
+export const brandLifecycleData = {
+  prefix: 'Auto.Brand.Lifecycle',
+  assetOrigin: 'https://dev-static.loco.com',
+  description: 'Automation brand created by Playwright sanity suite in dev environment.',
+  updatedDescription: 'Automation-owned Brand lifecycle: description and HEX updated by its creating test.',
+  redirectionUrl: 'https://dev.locoslot.com/',
+  rewardsTermsUrl: 'https://dev.locoslot.com/',
+  themeColor: 'FF6A00',
+  updatedThemeColor: '1E90FF',
+  country: 'Turkey',
+  minimumAge: '18+',
+  languages: ['English'],
+} as const;

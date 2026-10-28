@@ -1,5 +1,10 @@
 # Reward regression coverage
 
+The next Bonus Cash, Virtual Currency and Voucher lifecycle scope is documented
+in [Reward type lifecycle plan](reward-type-lifecycle-plan.md). All three remain
+blocked pending approved type-specific data and saved-record contracts; the
+existing type-picker test proves only unsaved form behavior.
+
 ## Coverage map and reuse
 
 Reviewed on 26 October 2026: Reward specs, `RewardsPage`, shared fixtures,
