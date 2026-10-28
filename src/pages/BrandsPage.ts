@@ -29,6 +29,7 @@ export type ExpectedBrandDetails = CreateBrandDetails & {
 
 export class BrandsPage {
   private readonly ownedBrands = new Map<string, string>();
+  private brandListingAuthorization?: string;
   constructor(private readonly page: Page) {}
 
   get main() {
@@ -190,6 +191,7 @@ export class BrandsPage {
     });
     const [result] = await Promise.all([response, action()]);
     expect(result.ok()).toBe(true);
+    this.brandListingAuthorization = (await result.request().allHeaders()).authorization;
     expect(body?.success).toBe(true);
     expect(Array.isArray(body?.data)).toBe(true);
     const records = body!.data;
@@ -202,14 +204,17 @@ export class BrandsPage {
     return records;
   }
 
-  async expectBrandListing(records: { name: string }[]): Promise<void> {
+  async expectBrandListing(records: { name: string; status?: string }[]): Promise<void> {
     const cards = this.main.getByRole('button').filter({
       has: this.page.getByRole('heading', { level: 3 })
     });
     // Empty-state headings are not cards and must not be counted as records.
     await expect(cards).toHaveCount(records.length);
     for (const record of records) {
-      await expect(this.main.getByRole('heading', { name: record.name, exact: true, level: 3 })).toBeVisible();
+      await expect(this.main.getByRole('heading', {
+        name: record.status === 'deactivated' ? `${record.name} Deactivated` : record.name,
+        exact: true, level: 3
+      })).toBeVisible();
     }
   }
 
@@ -383,6 +388,12 @@ export class BrandsPage {
     expect(matches).toHaveLength(1);
     expect(matches[0]).toMatchObject({ name, status });
     expect(String(matches[0].id)).toBe(id);
+    // Deactivated cards append the status to the heading; require the exact
+    // captured record in the rendered UI as well as in the listing response.
+    await expect(this.main.getByRole('heading', {
+      name: status === 'deactivated' ? `${name} Deactivated` : name,
+      exact: true, level: 3
+    })).toBeVisible();
   }
 
   async readOwnedBrandDetails(id: string, name: string, expected?: ExpectedBrandDetails): Promise<BrandRecord> {
@@ -394,6 +405,22 @@ export class BrandsPage {
     expect(body.data.name).toBe(name);
     if (expected) await this.expectBrandDetails(expected);
     await this.closeBrandDetails();
+    return body.data;
+  }
+
+  async readOwnedBrandDetailsById(id: string, name: string): Promise<BrandRecord> {
+    this.expectOwnedBrand(id, name);
+    // Deactivated cards have no View action. Reuse the authenticated listing
+    // request's header for one exact-ID GET; never log or attach that header.
+    expect(this.brandListingAuthorization).toBeTruthy();
+    const response = await this.page.context().request.get(`${businessSmokeData.apiOrigin}/api/v1/operator/${id}/`, {
+      headers: { authorization: this.brandListingAuthorization! }
+    });
+    expect(response.ok()).toBe(true);
+    const body = await response.json() as { success: boolean; data: BrandRecord };
+    expect(body.success).toBe(true);
+    expect(String(body.data.id)).toBe(id);
+    expect(body.data.name).toBe(name);
     return body.data;
   }
 

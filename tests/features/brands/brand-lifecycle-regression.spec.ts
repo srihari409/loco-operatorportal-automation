@@ -14,8 +14,7 @@ function associationIdentity(records: BrandAssociations) {
 
 test.describe('Independent guarded Brand lifecycle', () => {
   test.describe.configure({ retries: 0 });
-  test.fixme(true, 'Blocked: Brand 100421 is deactivated by exact-ID details but absent from the Deactivated listing and UI.');
-  test('OP-BRAND-TC-008 @regression @brands @mutation @unvalidated @blocked Verify one owned Brand creation edit and association-gated deactivation', async ({ brandLifecycle: guard, brandsPage, authenticatedPage: page }, testInfo) => {
+  test('OP-BRAND-TC-008 @regression @brands @mutation Verify one owned Brand creation edit and association-gated deactivation', async ({ brandLifecycle: guard, brandsPage, authenticatedPage: page }, testInfo) => {
     // The guard has its own fixture timeout; set the separate test-body budget
     // here so both complete association preflights and reload checks can finish.
     test.setTimeout(180_000);
@@ -88,8 +87,12 @@ test.describe('Independent guarded Brand lifecycle', () => {
     await page.reload();
     await brandsPage.expectLoaded();
     await brandsPage.expectOwnedBrandListing(id, guard.name, 'deactivated');
+    const finalDetails = await brandsPage.readOwnedBrandDetailsById(id, guard.name);
+    expect(finalDetails.status).toBe('deactivated');
+    expect(finalDetails.description).toBe(updated.description);
+    expect(finalDetails.hex_color_code).toBe(`#${updated.themeColor}`);
     guard.evidence.coverage = 'creation, edit and dependency-free deactivation verified';
-    guard.evidence.deactivation = { performed: true, id, status: 'deactivated', verifiedAfterReload: true };
+    guard.evidence.deactivation = { performed: true, id, status: 'deactivated', listingAndDetailsVerifiedAfterReload: true };
     expect(guard.attempts.deactivate).toBe(1);
   });
 });

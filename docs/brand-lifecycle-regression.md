@@ -1,21 +1,22 @@
 # Independent guarded Brand lifecycle
 
-`OP-BRAND-TC-008 @regression @brands @mutation @unvalidated @blocked` creates exactly one independently
+`OP-BRAND-TC-008 @regression @brands @mutation` creates exactly one independently
 owned Brand. It reuses existing Brand creation, fixture-logo, targeting and
 saved-details helpers. It does not change TC-002 or its retained Brand 100419,
 shared Brand 100414 or existing business-smoke guards.
 
-**Milestone closed as blocked on 2026-10-28; TC-008 remains `@unvalidated`.** The latest separately authorized
+**Current status: the full isolated TC-008 lifecycle passed on 28 October 2026.** An earlier authorized
 run created and edited **Brand 100421**, then reached the test-body deadline
 during its second association preflight. A later, separately authorized
 single-record continuation issued one successful deactivation: **100421 is now
 deactivated**, confirmed by exact-ID GET, with edited Description/HEX retained.
-The Deactivated listing API/UI omits it, so listing verification remains blocked.
+The Deactivated listing API/UI omitted it at that time; read-only checks on
+28 October 2026 now confirm the exact record in both.
 This continuation does not turn TC-008 into a passing end-to-end run. Earlier
 retained Brand 100420 remains outside this operation and was not modified.
-The test is statically skipped and tagged `@blocked`; routine `test:regression`
-discovery excludes `@blocked`. Do not retry until the listing defect is resolved
-and the full automated path can be checked safely.
+The `@blocked` tag and static skip were removed after that verification. A
+subsequent isolated attempt failed in listing setup before creating a new Brand;
+the final one-time validation below is the complete passing run.
 
 ## Inspection and request contracts
 
@@ -299,7 +300,57 @@ TC-008 completed creation/edit/persistence and most of its second preflight by
 the old 60-second deadline. A 180-second body budget provides reasonable margin
 for both association checks and normal lifecycle navigation; it is not a claim
 of a passing full run or a guarantee against portal outages. No further timeout
-or source-code change was necessary. The current blocker is listing visibility.
+or source-code change was necessary. At that point, listing visibility was the
+blocker.
 
 Typecheck and `git diff --check` passed after documenting the continuation. No
 TC-008 rerun, other mutation test, `.env` change or commit occurred.
+
+## Listing fix verification and isolated attempt — 28 October 2026
+
+Read-only Chromium navigation selected approved organization `SSRJ2Q7SEBC2`,
+reloaded Brands, and opened Deactivated. HTTP 200
+`GET /api/v1/operator/?status=deactivated` returned exact Brand **100421**,
+`Auto.Brand.Lifecycle.20261027.173503.5befd048`, status `deactivated`.
+The rendered card is visible with a heading that appends **Deactivated** to
+the name. The Active (`status=draft,live`) API/UI exclude it. HTTP 200 exact-ID
+details GET still reports `deactivated`, the edited Description and `#1E90FF`.
+Every POST/PUT/PATCH/DELETE was blocked during inspection; none occurred.
+
+The `@blocked` tag and static `test.fixme` were removed, while `@unvalidated`
+was retained. Routine regression discovery now excludes `@unvalidated` until a
+complete passing run. The one authorized TC-008 command used one worker, zero retries
+and one repetition. Authentication setup passed; TC-008 **failed before
+creation** in `BrandLifecycleGuard.initialize()`: the preexisting
+`expectBrandListing()` asserted a bare exact heading for deactivated records,
+but the UI appends **Deactivated**. Its diagnostic reported generated name
+`Auto.Brand.Lifecycle.20261028.172203.2698995f`, zero create/edit/deactivate/
+upload attempts and no guard violations. **No new Brand ID or record was
+created.** The listing helper now asserts the observed status suffix and the
+owned listing check also requires the exact rendered card after API matching.
+The test was not rerun at that point. TC-008 was still `@unvalidated`; its
+complete automated create/edit/deactivate path had not passed yet.
+
+## Complete isolated validation — 28 October 2026
+
+After reviewing the Active bare-name and Deactivated name-plus-status headings,
+captured-ID/organization/association/one-write guards, response handling and
+180-second test-body budget, the user authorized one isolated TC-008 run.
+Authentication setup and TC-008 both passed (2 passed, 2.2 minutes total;
+case 1.7 minutes), with one worker, zero retries and one repetition.
+
+| Stage | Exact result |
+|---|---|
+| Owned creation | One approved logo upload and one Brand POST, HTTP 200; ID **100422**, name `Auto.Brand.Lifecycle.20261028.172915.096d0f5b` captured from the successful response |
+| Identity | Exact ID/name/live listing and details, same-ID organization `SSRJ2Q7SEBC2` |
+| First association preflight | Campaigns `[]`, Rewards `[]`, Streamers `[]` |
+| Edit and reload | One PUT, HTTP 200; Description changed to `Automation-owned Brand lifecycle: description and HEX updated by its creating test.`, HEX `#1E90FF`; saved values and unchanged fields verified after reload |
+| Fresh association preflight | Campaigns `[]`, Rewards `[]`, Streamers `[]`; one own-ID deactivation permitted |
+| Deactivation and reload | One DELETE, HTTP 200; exact ID/name/status in Deactivated response and rendered card, and exact-ID details report `deactivated` with edited values |
+| Retained state | Brand **100422** is deactivated; zero campaigns/rewards and no streamer association observed; no guard violations |
+
+The Deactivated card has no View menu. The final detail check makes an exact-ID
+authenticated GET using the normal listing request's authorization header in
+memory; the header is never logged or attached. `@unvalidated` was removed
+only after this complete pass. Routine regression discovery now includes TC-008.
+No other Brand, association, `.env` file or shared record was changed.

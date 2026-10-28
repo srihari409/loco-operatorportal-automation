@@ -19,7 +19,7 @@
     "test:business-smoke:rewards": "playwright test tests/features/rewards --project=chromium --grep @business-smoke --grep-invert @blocked --workers=1 --retries=0 --repeat-each=1",
     "test:business-smoke:streamers": "playwright test tests/features/streamers --project=chromium --grep @business-smoke --grep-invert @blocked --workers=1 --retries=0 --repeat-each=1 --pass-with-no-tests",
     "test:business-smoke:campaigns": "playwright test tests/features/campaigns --project=chromium --grep @business-smoke --grep-invert @blocked --workers=1 --retries=0 --repeat-each=1",
-    "test:regression": "playwright test --project=chromium --grep @regression --grep-invert @blocked",
+    "test:regression": "playwright test --project=chromium --grep @regression --grep-invert '@blocked|@unvalidated'",
     "test:e2e": "playwright test --project=chromium --grep @e2e",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",

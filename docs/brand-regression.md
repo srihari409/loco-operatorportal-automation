@@ -177,3 +177,25 @@ failed TC-008 run; deactivation passed only in a separate controlled
 continuation. TC-008 retains `@unvalidated`, adds `@blocked`, and is statically
 skipped. Routine `test:regression` discovery excludes `@blocked` until the
 listing defect is resolved. No Brand write is authorized by this closure.
+
+## Listing fix follow-up — 28 October 2026
+
+Read-only checks now show exact Brand 100421 in the `status=deactivated` API
+and rendered Deactivated card; exact-ID details retain the edited values and
+Active excludes it. TC-008 was unblocked but its one isolated run failed before
+creation because the shared listing helper did not account for the card
+heading's **Deactivated** suffix. The helper is corrected; no rerun occurred.
+TC-008 remains `@unvalidated` and has no complete passing lifecycle run.
+
+## Complete lifecycle validation — 28 October 2026
+
+The next user-authorized isolated TC-008 run passed setup and test (2 passed).
+It created only Brand **100422**, `Auto.Brand.Lifecycle.20261028.172915.096d0f5b`,
+under dev organization `SSRJ2Q7SEBC2`; both campaign/reward/streamer preflights
+were empty. One own-ID edit persisted the Description and HEX `#1E90FF` after
+reload. One own-ID deactivation returned HTTP 200 and the same ID appeared in
+the Deactivated response and rendered card; exact-ID details reported
+`deactivated` with edited values. No guard violations occurred. This complete
+run validates TC-008; `@unvalidated` was removed and routine regression
+discovery includes it. Earlier failures and the separate 100421 continuation
+remain historical evidence, not part of this passing run.

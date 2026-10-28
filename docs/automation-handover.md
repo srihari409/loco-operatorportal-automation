@@ -1088,3 +1088,27 @@ is statically skipped and routine regression discovery excludes `@blocked`.
 Do not treat this as a passing TC-008 result or reuse retained Brands
 100420/100421 for writes. See [Brand lifecycle](brand-lifecycle-regression.md)
 and [Reward type lifecycle plan](reward-type-lifecycle-plan.md).
+
+### Brand listing fix follow-up — 28 October 2026
+
+Read-only checks now find Brand 100421 in both the normal Deactivated listing
+response and rendered card; its exact-ID details retain `deactivated`, edited
+Description and HEX `#1E90FF`, and Active excludes it. TC-008's `@blocked`
+quarantine was removed, but the one isolated run failed in its listing setup
+before any new Brand creation because the shared helper expected a bare heading
+instead of the observed name plus **Deactivated**. The helper was corrected
+without another TC-008 run. Keep `@unvalidated`: no complete automated lifecycle
+pass exists. Routine regression discovery excludes `@unvalidated` until that
+pass. See [Brand lifecycle](brand-lifecycle-regression.md).
+
+### Brand TC-008 complete validation — 28 October 2026
+
+The next isolated run passed setup plus TC-008 with one worker, zero retries.
+The test created Brand **100422** (`Auto.Brand.Lifecycle.20261028.172915.096d0f5b`),
+verified exact dev organization and live identity, observed empty campaign,
+reward and streamer associations twice, edited only Description/HEX and checked
+reload, then deactivated only the captured ID. HTTP 200 deactivation was
+followed by exact-ID Deactivated API/rendered-card and details checks after
+reload. The retained record is deactivated with HEX `#1E90FF`; no guard
+violations occurred. `@unvalidated` is removed; routine regression discovery
+includes TC-008. Do not rerun the mutation case merely for discovery.
