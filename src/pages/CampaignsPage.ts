@@ -45,6 +45,7 @@ export type ChatTaskExpected = ChatPreviewExpected & { username: string; rewardN
 export type StickerPreviewExpected = ChatPreviewExpected;
 export type StickerTaskExpected = ChatTaskExpected;
 export type StreamerMode = 'One Streamer' | 'Multiple Streamers';
+export type CampaignListingRecord = { id: string; name: string; type: string; status: string };
 export type FollowPreviewExpected = { username?: string; rewardValue?: string };
 export type FollowTaskExpected = {
   username: string;
@@ -79,6 +80,70 @@ export class CampaignsPage {
   }
   get typeDropdown() {
     return this.main.getByRole('combobox').filter({ hasText: /^All Types$/ });
+  }
+
+  async captureCampaignListingAfter(status: 'active' | 'deactivated', action: () => Promise<unknown>): Promise<CampaignListingRecord[]> {
+    const query = status === 'active'
+      ? 'draft,live,scheduled,active,ended,completed,failed,in_progress'
+      : 'deactivated,deactivation_in_progress';
+    let body: { success: boolean; data: CampaignListingRecord[] } | undefined;
+    const responseWait = this.page.waitForResponse(async response => {
+      const url = new URL(response.url());
+      if (response.request().method() !== 'GET' || !/^\/api\/v1\/operator\/[^/]+\/campaigns\/$/.test(url.pathname) ||
+        url.searchParams.get('status') !== query) return false;
+      try { body = await response.json(); return true; } catch { return false; }
+    });
+    const [response] = await Promise.all([responseWait, action()]);
+    expect(response.ok()).toBe(true);
+    expect(body?.success).toBe(true);
+    expect(Array.isArray(body?.data)).toBe(true);
+    for (const record of body!.data) {
+      expect(record).toMatchObject({ id: expect.any(String), name: expect.any(String),
+        type: expect.any(String), status: expect.any(String) });
+    }
+    return body!.data;
+  }
+
+  async expectCampaignListingRows(records: CampaignListingRecord[], type?: 'quest' | 'drop' | 'battle'): Promise<void> {
+    const filtered = type ? records.filter(record => record.type === type) : records;
+    const table = this.main.getByRole('table');
+    const rows = table.locator('tbody').getByRole('row');
+    if (!filtered.length) {
+      await expect(table).toHaveCount(0);
+      await expect(this.main.getByRole('heading', {
+        name: records.some(record => record.status === 'deactivated') ? 'No deactivated campaigns found' : 'No campaigns yet', exact: true
+      })).toBeVisible();
+      return;
+    }
+    await expect(table).toBeVisible();
+    const previous = this.main.getByRole('button', { name: 'Previous', exact: true });
+    const next = this.main.getByRole('button', { name: 'Next', exact: true });
+    if (await previous.count()) {
+      while (await previous.isEnabled()) await previous.click();
+    }
+    const label = { quest: 'Loco Rewards', drop: 'Loco Drops', battle: 'Loco Battles' };
+    const expected = new Map(filtered.map(record => [record.id, record]));
+    expect(expected.size).toBe(filtered.length);
+    const seen = new Set<string>();
+    do {
+      await expect(rows).not.toHaveCount(0);
+      for (const row of await rows.all()) {
+        const id = (await row.getByRole('cell').first().locator('p').innerText()).trim();
+        const record = expected.get(id);
+        expect(record, `Rendered Campaign ID ${id} must be returned by the listing API`).toBeDefined();
+        expect(seen.has(id), `Campaign ID ${id} must appear on one page only`).toBe(false);
+        seen.add(id);
+        await expect(row.getByRole('cell').first()).toContainText(record!.name);
+        await expect(row.getByRole('cell').nth(1)).toHaveText(label[record!.type as keyof typeof label]);
+        await expect(row.getByRole('cell').nth(3)).toHaveText(new RegExp(`^${record!.status}$`, 'i'));
+      }
+      if (!(await next.count()) || !(await next.isEnabled())) break;
+      await next.click();
+    } while (true);
+    expect(seen).toEqual(new Set(expected.keys()));
+    if (await next.count()) {
+      await expect(this.main.getByText(new RegExp(`of ${filtered.length} campaigns$`))).toBeVisible();
+    }
   }
 
   async goto(): Promise<void> {
