@@ -24,7 +24,9 @@ type LocoFixtures = {
 export const test = base.extend<LocoFixtures>({
   businessSmokeSafety: [async ({ page }, use, testInfo) => {
     const guardedQuestRegression = ['@regression', '@campaigns', '@mutation'].every(tag => testInfo.title.includes(tag));
-    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression) {
+    const guardedRewardNameSupply = /\bOP-REWARD-TC-011\b/.test(testInfo.title) &&
+      ['@regression', '@rewards', '@mutation'].every(tag => testInfo.title.includes(tag));
+    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression && !guardedRewardNameSupply) {
       await use();
       return;
     }
@@ -71,6 +73,9 @@ export const test = base.extend<LocoFixtures>({
     });
     const violations: string[] = [];
     let streamerSubmissions = 0;
+    let rewardNameSupplyCreations = 0;
+    let rewardNameSupplyEdits = 0;
+    let rewardNameSupplyDeactivations = 0;
     // Fail closed before any business-data write if context or destination changes.
     await page.route('**/api/**', async route => {
       const request = route.request();
@@ -101,6 +106,19 @@ export const test = base.extend<LocoFixtures>({
       }).isVisible();
       await Promise.all(captures);
       const lifecycleResource = url.pathname.match(new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/((?:rewards|campaigns)/[^/]+)/$`))?.[1];
+      const rewardCollection = url.pathname === `/api/v1/operator/${businessSmokeData.operatorId}/rewards/`;
+      if (guardedRewardNameSupply) {
+        const rewardRecord = lifecycleResource?.startsWith('rewards/') === true;
+        const allowedRewardWrite =
+          request.method() === 'POST' && rewardCollection && ++rewardNameSupplyCreations === 1 ||
+          request.method() === 'PUT' && rewardRecord && ++rewardNameSupplyEdits === 1 ||
+          request.method() === 'DELETE' && rewardRecord && ++rewardNameSupplyDeactivations === 1;
+        if (!allowedRewardWrite) {
+          violations.push(`Blocked TC-011 ${request.method()} ${url.pathname}: one owned Reward lifecycle only`);
+          await route.abort('blockedbyclient');
+          return;
+        }
+      }
       const isRecordPost = request.method() === 'POST' &&
         new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/(?:rewards|campaigns)/.+`).test(url.pathname);
       const requiresOwnership = ['PUT', 'PATCH', 'DELETE'].includes(request.method()) || isRecordPost;

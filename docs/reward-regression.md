@@ -94,6 +94,26 @@ Name/Supply edits, rules for supply below prior usage, or Reactivate behavior.
 The inspected automation-owned rewards all had zero used supply, and their
 Deactivated cards exposed no Edit or Reactivate action.
 
+### Independent saved Name and Supply lifecycle — 29 October 2026
+
+OP-REWARD-TC-011 `@regression @mutation` passed once in isolation with one worker,
+zero retries and one new Free Spins Reward. It created
+`Auto.Reward.Lifecycle.20261029.060614.3a20ed00` (HTTP 201), captured ID
+`7Plsv6nuOq1AY0oCR2Kn1KfuTF0bY2Ex` from that creation response, and verified
+the exact live listing/card after reload: `10 Free Spins`, approved `AUTO_FS_`
+backend code, supply `0 / 100`, and zero usage. The own-ID PUT (HTTP 200) saved
+Name `Auto.Reward.Lifecycle.20261029.060614.3a20ed00.Edited` and Total Supply
+`101`; reload confirmed the same ID, unchanged type, code and English value,
+and `0 / 101`. A fresh listing still showed zero usage before the only own-ID
+DELETE (HTTP 200). After reload, the same ID and edited values appeared in
+Deactivated. Final state: **deactivated**.
+
+The shared dev-origin, organization and Brand guard permits this case only one
+Reward POST, one owned-ID PUT and one owned-ID DELETE. TC-011 does not change
+the retained TC-010 fixture or any shared Reward. It proves saved Name/Supply
+editing only for an unused Free Spins Reward; used-supply restrictions and
+Reactivate remain unverified.
+
 ### Retained filter fixtures
 
 TC-009 uses exact records already documented in `business-smoke.md`:
