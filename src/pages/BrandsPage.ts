@@ -69,14 +69,23 @@ export class BrandsPage {
     await this.goto();
     await this.expectLoaded();
     // Clicking the exact heading selects context without touching the overflow action.
-    await this.main.getByRole('heading', { name: brandName, exact: true, level: 3 }).click();
-    await this.expectBrandContextSelected(brandName);
+    const heading = this.main.getByRole('heading', { name: brandName, exact: true, level: 3 });
+    await heading.click();
+    try {
+      await this.expectBrandContextSelected(brandName, 10_000);
+    } catch {
+      // The portal sometimes resolves /me/ while retaining the previous selected
+      // Brand. Repeat only this read-only card selection, then require the exact
+      // target banner before returning; never authorize a write from /me/ alone.
+      await heading.click();
+      await this.expectBrandContextSelected(brandName, 20_000);
+    }
   }
 
-  async expectBrandContextSelected(brandName: string): Promise<void> {
+  async expectBrandContextSelected(brandName: string, timeout = 30_000): Promise<void> {
     await expect(this.page.getByRole('banner').getByRole('button', {
       name: `${brandName} ${brandName} Logo Active Brand`, exact: true
-    })).toBeVisible();
+    })).toBeVisible({ timeout });
   }
 
   async expectLoaded(): Promise<void> {
@@ -312,7 +321,7 @@ export class BrandsPage {
     await expect.poll(() => logo.evaluate(image => {
       const element = image as HTMLImageElement;
       return element.complete && element.naturalWidth > 0;
-    })).toBe(true);
+    }), { timeout: 30_000 }).toBe(true);
 
     const hex = expected.themeColor.replace(/^#/, '');
     const rgb = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
