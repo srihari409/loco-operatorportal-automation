@@ -82,9 +82,10 @@ confirmed product contract; redemption and cross-system outcomes are separate.
 
 ## Smallest independent implementation after approval
 
-Plan separately selectable guarded cases for Bonus Cash (proposed TC-010),
-Virtual Currency (TC-011) and Voucher (TC-012). These IDs are plans only: no
-test or fixture has been added. Each case should:
+Plan separately selectable guarded cases for Bonus Cash, Virtual Currency and
+Voucher. Assign their IDs when approved contracts are available; the earlier
+provisional TC-010 slot is now the implemented read-only Free Spins Edit case.
+No alternate-type lifecycle test or fixture has been added. Each case should:
 
 1. Verify dev origin, organization `SSRJ2Q7SEBC2`, Brand 100414 and the
    approved type-specific form/response contract before a write.

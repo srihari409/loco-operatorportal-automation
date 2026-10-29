@@ -238,6 +238,39 @@ export class RewardsPage {
       .locator('xpath=ancestor::div[.//code][1]');
   }
 
+  get editRewardDialog() {
+    return this.page.getByRole('dialog', { name: 'Edit Reward', exact: true });
+  }
+
+  async openRewardEditForInspection(name: string): Promise<void> {
+    const card = this.rewardCard(name);
+    await expect(card).toHaveCount(1);
+    await card.getByRole('button').click();
+    await this.page.getByRole('menu').getByRole('menuitem', { name: /Edit$/ }).click();
+    await expect(this.editRewardDialog).toBeVisible();
+  }
+
+  async discardRewardEdit(trigger: 'Cancel' | 'Close'): Promise<void> {
+    if (trigger === 'Cancel') {
+      await this.editRewardDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    } else {
+      await this.editRewardDialog.getByRole('heading', { name: 'Edit Reward', exact: true, level: 2 })
+        .locator('..').getByRole('button').click();
+    }
+    await expect(this.editRewardDialog).toHaveCount(0);
+    // The observed portal leaves a blank Add form open after either exit.
+    await this.expectEmptyRewardDraft();
+    try {
+      await this.addRewardDialog.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 5_000 });
+    } catch (error) {
+      // The form can detach during the click's animation. Accept only a fully
+      // closed form; an open form still surfaces the original click failure.
+      if (await this.addRewardDialog.count()) throw error;
+    }
+    await expect(this.addRewardDialog).toHaveCount(0);
+    await this.expectLoaded();
+  }
+
   async createOwnedReward(data: CreateRewardDetails): Promise<void> {
     await this.openAddRewardForm();
     await this.fillCreateRewardDetails(data);

@@ -40,6 +40,7 @@ They never click Create Reward, Update Reward or Save As Draft.
 | OP-REWARD-TC-007 | Dirty Cancel and header Close; non-saving confirmation; generated name absent after reload; reopened inputs empty and defaults restored | Passed individually |
 | OP-REWARD-TC-008 | Each of Bonus Cash, Virtual Currency, Voucher and Free Spins can be selected without losing unsaved fields; discard restores empty defaults | Passed individually |
 | OP-REWARD-TC-009 | Exact retained Active/Deactivated records stay exclusive to their filters before and after reload; returns to Active | Passed individually |
+| OP-REWARD-TC-010 | Exact retained active Free Spins ID/name/value/0-of-100 baseline; Edit field states, invalid values and Update gating; dirty Cancel/Close discard and unchanged reload | Passed individually after a close-animation assertion fix |
 
 Every new case passed in its own command with authentication setup, one worker,
 zero retries and one repetition. No combined regression or business-smoke suite
@@ -65,6 +66,33 @@ this work. Shared Campaign rewards/fixtures and Streamer requests were untouched
   No write or mutation retry occurred.
 - TC-008 proves only type-picker and unsaved field-state behavior. It does not
   prove server acceptance or financial semantics for Bonus Cash/Voucher/Currency.
+
+### Read-only Edit validation addition — 29 October 2026
+
+TC-010 uses only existing automation-owned active Free Spins Reward
+`Auto.Reward.20261019.183012`, ID `UkY9zYW6nEAh78oeMQ3vf9BPD1iqEY3p`, under
+approved Brand 100414. The normal active listing response and exact card show
+`live`, `10 Free Spins`, and Supply Usage **0 / 100** before Edit and after
+each reload. The case never calls TC-004's create, saved edit or deactivation
+methods. The read-only fixture blocks POST/PUT/PATCH/DELETE API requests;
+the case separately asserts that no Reward write request was sent.
+
+The observed Edit dialog enables Name, English value and Total Supply, while
+Reward Type and backend bonus code (`op_type_id`) are disabled. Blank Name and
+value show their required errors; two-character Name, 61-character value,
+supply `0`, `-1`, `1.5` and `10000001` show the observed range messages and
+disable **Update Reward**. Restoring valid fields and setting supply `101`
+enables Update, but it is never clicked. Dirty **Cancel** and header **Close**
+both exit Edit into an empty **Add New Reward** dialog, which is closed without
+saving. The first TC-010 attempt failed when that transient Add dialog detached
+during its Cancel click; after the close helper accepted only a fully closed
+dialog, the complete individual run passed (setup plus case, one worker, zero
+retries). No portal write occurred in either run.
+
+This proves unsaved Edit validation and discard only. It does not prove saved
+Name/Supply edits, rules for supply below prior usage, or Reactivate behavior.
+The inspected automation-owned rewards all had zero used supply, and their
+Deactivated cards exposed no Edit or Reactivate action.
 
 ### Retained filter fixtures
 
