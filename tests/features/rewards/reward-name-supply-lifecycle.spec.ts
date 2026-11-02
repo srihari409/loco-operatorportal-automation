@@ -31,7 +31,19 @@ test.describe('Independent Reward Name and Supply lifecycle', () => {
       const wait = responseFor('GET', '', status);
       const [response] = await Promise.all([wait, action()]);
       expect(response.ok(), `${status} listing HTTP status`).toBe(true);
-      const body = await response.json() as { success: boolean; data: RewardRecord[] };
+      let body: { success: boolean; data: RewardRecord[] };
+      try {
+        body = await response.json();
+      } catch (error) {
+        if (!(error instanceof Error) || !/Network\.getResponseBody.*No resource with given identifier found/.test(error.message)) throw error;
+        // A navigation can leave a 200 response without a readable browser body.
+        // Repeat only the same authenticated GET; never accept an uncaptured ID.
+        const authorization = (await response.request().allHeaders()).authorization;
+        expect(authorization, 'Reward listing authorization for read-only fallback').toBeTruthy();
+        const retry = await page.context().request.get(response.url(), { headers: { authorization } });
+        expect(retry.ok(), `${status} fallback listing HTTP status`).toBe(true);
+        body = await retry.json();
+      }
       expect(body.success).toBe(true);
       expect(Array.isArray(body.data)).toBe(true);
       return body.data;

@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 export type CreateRewardDetails = {
   rewardName: string;
   rewardValueEnglish: string;
-  rewardType: 'Free Spins';
+  rewardType: 'Free Spins' | 'Bonus Cash' | 'Virtual Currency' | 'Voucher';
   totalSupply: number;
   operatorBackendBonusCode: string;
 };
@@ -151,10 +151,19 @@ export class RewardsPage {
   }
 
   async fillCreateRewardDetails(data: CreateRewardDetails): Promise<void> {
-    if (!data.rewardName.startsWith('Auto.Reward.') || !/^AUTO_FS_\d+$/.test(data.operatorBackendBonusCode)) {
-      throw new Error('Reward creation requires an Auto.Reward. name and timestamp-based AUTO_FS_ bonus code.');
+    const controlledCodes: Record<string, string> = {
+      'Bonus Cash': 'LOCO_BONUS_DROP',
+      'Virtual Currency': 'LOCO_FOLLOW_STREAMER',
+      Voucher: 'LOCO_WATCH_STREAMER'
+    };
+    const approvedCode = data.rewardType === 'Free Spins'
+      ? /^AUTO_FS_\d+$/.test(data.operatorBackendBonusCode)
+      : controlledCodes[data.rewardType] === data.operatorBackendBonusCode;
+    if (!data.rewardName.startsWith('Auto.Reward.') || !approvedCode) {
+      throw new Error('Reward creation requires an automation-owned name and an approved type/code combination.');
     }
-    await this.expectDefaultRewardType();
+    if (data.rewardType === 'Free Spins') await this.expectDefaultRewardType();
+    else await this.selectRewardType(data.rewardType);
     await this.addRewardDialog.getByPlaceholder('e.g., Welcome 50 Spins', { exact: true }).fill(data.rewardName);
     await this.addRewardDialog.getByPlaceholder('e.g., 50 Free Spins', { exact: true }).fill(data.rewardValueEnglish);
     await this.addRewardDialog.getByPlaceholder('e.g., 5000', { exact: true }).fill(String(data.totalSupply));
@@ -217,6 +226,11 @@ export class RewardsPage {
       throw new Error('Only Auto.Reward. records may be created by automation.');
     }
     await this.expectCreateRewardButtonEnabled();
+    // The success toast can disappear when the form/listing remounts. Start
+    // observing the exact UI notification before the submission can show it.
+    const successNotification = this.page.getByRole('region', { name: 'Notifications alt+T', exact: true })
+      .getByText('Reward created successfully', { exact: true }).waitFor({ state: 'visible' });
+    void successNotification.catch(() => {});
     await this.createRewardButton.click();
     const confirmation = this.page.getByRole('dialog').filter({
       has: this.page.getByRole('heading', { name: /reward.*confirmation|confirmation.*reward/i })
@@ -227,8 +241,7 @@ export class RewardsPage {
       await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
       await expect(confirmation).toHaveCount(0);
     }
-    await expect(this.page.getByRole('region', { name: 'Notifications alt+T', exact: true })
-      .getByText('Reward created successfully', { exact: true })).toBeVisible();
+    await successNotification;
     await expect(formIncludingHidden).toHaveCount(0);
     await this.expectLoaded();
   }
@@ -258,14 +271,17 @@ export class RewardsPage {
         .locator('..').getByRole('button').click();
     }
     await expect(this.editRewardDialog).toHaveCount(0);
-    // The observed portal leaves a blank Add form open after either exit.
-    await this.expectEmptyRewardDraft();
-    try {
-      await this.addRewardDialog.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 5_000 });
-    } catch (error) {
-      // The form can detach during the click's animation. Accept only a fully
-      // closed form; an open form still surfaces the original click failure.
-      if (await this.addRewardDialog.count()) throw error;
+    // Depending on the portal transition, Edit exits directly to the listing
+    // or leaves an empty Add form. Close that form only when it is present.
+    if (await this.addRewardDialog.count()) {
+      await this.expectEmptyRewardDraft();
+      try {
+        await this.addRewardDialog.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 5_000 });
+      } catch (error) {
+        // The form can detach during the click's animation. Accept only a fully
+        // closed form; an open form still surfaces the original click failure.
+        if (await this.addRewardDialog.count()) throw error;
+      }
     }
     await expect(this.addRewardDialog).toHaveCount(0);
     await this.expectLoaded();

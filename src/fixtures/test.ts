@@ -26,7 +26,10 @@ export const test = base.extend<LocoFixtures>({
     const guardedQuestRegression = ['@regression', '@campaigns', '@mutation'].every(tag => testInfo.title.includes(tag));
     const guardedRewardNameSupply = /\bOP-REWARD-TC-011\b/.test(testInfo.title) &&
       ['@regression', '@rewards', '@mutation'].every(tag => testInfo.title.includes(tag));
-    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression && !guardedRewardNameSupply) {
+    const controlledRewardId = testInfo.title.match(/\bOP-REWARD-TC-(012|013|014)\b/)?.[1];
+    const controlledReward = Boolean(controlledRewardId) &&
+      ['@controlled', '@rewards', '@mutation'].every(tag => testInfo.title.includes(tag));
+    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression && !guardedRewardNameSupply && !controlledReward) {
       await use();
       return;
     }
@@ -76,6 +79,8 @@ export const test = base.extend<LocoFixtures>({
     let rewardNameSupplyCreations = 0;
     let rewardNameSupplyEdits = 0;
     let rewardNameSupplyDeactivations = 0;
+    let controlledRewardCreations = 0;
+    let controlledRewardDeactivations = 0;
     // Fail closed before any business-data write if context or destination changes.
     await page.route('**/api/**', async route => {
       const request = route.request();
@@ -107,6 +112,33 @@ export const test = base.extend<LocoFixtures>({
       await Promise.all(captures);
       const lifecycleResource = url.pathname.match(new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/((?:rewards|campaigns)/[^/]+)/$`))?.[1];
       const rewardCollection = url.pathname === `/api/v1/operator/${businessSmokeData.operatorId}/rewards/`;
+      if (controlledReward) {
+        const approvedCodes: Record<string, { label: string; type: string; code: string; value: string }> = {
+          '012': { label: 'BonusCash', type: 'bonus-cash', code: 'LOCO_BONUS_DROP', value: '100 Bonus Cash' },
+          '013': { label: 'VirtualCurrency', type: 'virtual-currency', code: 'LOCO_FOLLOW_STREAMER', value: '100 Virtual Currency' },
+          '014': { label: 'Voucher', type: 'voucher', code: 'LOCO_WATCH_STREAMER', value: '100 Voucher' }
+        };
+        const approved = approvedCodes[controlledRewardId!];
+        let allowed = false;
+        if (request.method() === 'POST' && rewardCollection) {
+          const body = request.postDataJSON() as Record<string, unknown>;
+          const serialized = JSON.stringify(body);
+          allowed = ++controlledRewardCreations === 1 &&
+            typeof body.name === 'string' && body.name.startsWith(`Auto.Reward.${approved.label}.`) &&
+            body.op_type_id === approved.code && body.primary_language_value === approved.value &&
+            body.total_supply === 100 &&
+            (body.type === approved.type || body.reward_type === approved.type ||
+              body.reward_type_id === ({ '012': 2, '013': 3, '014': 4 }[controlledRewardId!])) &&
+            serialized.includes(approved.code);
+        } else if (request.method() === 'DELETE' && lifecycleResource?.startsWith('rewards/')) {
+          allowed = ++controlledRewardDeactivations === 1 && ownedIds.has(lifecycleResource);
+        }
+        if (!allowed) {
+          violations.push(`Blocked controlled Reward ${request.method()} ${url.pathname}`);
+          await route.abort('blockedbyclient');
+          return;
+        }
+      }
       if (guardedRewardNameSupply) {
         const rewardRecord = lifecycleResource?.startsWith('rewards/') === true;
         const allowedRewardWrite =
