@@ -77,6 +77,34 @@ export class StreamersPage {
     });
   }
 
+  async openDeleteDialog(username: string, scope: 'brand' | 'org') {
+    const row = this.getStreamerRow(username);
+    await expect(row).toHaveCount(1);
+    // The Actions cell has one trash button; the Features cell has a separate details button.
+    const action = row.getByRole('cell').last().getByRole('button');
+    await expect(action).toHaveCount(1);
+    await action.click();
+    const dialog = this.page.getByRole('dialog', {
+      name: scope === 'brand' ? 'Are you sure you want to delete this streamer?' : 'Delete this streamer?', exact: true
+    });
+    await expect(dialog).toBeVisible();
+    if (scope === 'brand') {
+      await expect(dialog.getByText('Once you delete, this streamer will no longer be whitelisted for this brand.', { exact: true })).toBeVisible();
+    } else {
+      await expect(dialog.getByText('Choose how you would like to delete this streamer from your whitelist.', { exact: true })).toBeVisible();
+      await expect(dialog.getByRole('radio', { name: /This brand only/ })).toBeChecked();
+      await expect(dialog.getByRole('radio', { name: /Select brands/ })).not.toBeChecked();
+    }
+    return dialog;
+  }
+
+  async cancelDeleteDialog(username: string, scope: 'brand' | 'org'): Promise<void> {
+    const dialog = await this.openDeleteDialog(username, scope);
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(this.getStreamerRow(username)).toHaveCount(1);
+  }
+
   async expectStreamerRow(username: string, expectedData: ExpectedStreamerRow): Promise<void> {
     const row = this.getStreamerRow(username);
     await expect(row).toHaveCount(1);

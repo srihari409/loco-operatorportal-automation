@@ -73,10 +73,15 @@ test('OP-STREAMER-TC-007 @regression @streamers @readonly Verify Brand and Opera
 
 test('OP-STREAMER-TC-008 @regression @streamers @readonly Verify exact listing search status filters empty state and reload', async ({ brandsPage, streamersPage, authenticatedPage: page }, testInfo) => {
   annotateZephyr(testInfo, 'OP-STREAMER-TC-008');
-  const account = businessSmokeData.streamerRequests.brandLevel;
+  const account = businessSmokeData.streamerRequests.operatorLevel;
+  const absent = businessSmokeData.streamerRequests.brandLevel;
   await brandsPage.selectBrandContext(businessSmokeData.brandName);
   const records = await streamersPage.loadWhitelistRecords(businessSmokeData.operatorId);
-  expect(records.some(record => record.id === account.uid && record.streamer_name === account.username && record.whitelist_status === 'whitelisting_pending')).toBe(true);
+  expect(records.filter(record => record.id === account.uid || record.streamer_name === account.username)).toEqual([
+    expect.objectContaining({ id: account.uid, streamer_name: account.username,
+      whitelist_status: 'whitelisting_pending', whitelist_level: 'org' })
+  ]);
+  expect(records.filter(record => record.id === absent.uid || record.streamer_name === absent.username)).toHaveLength(0);
   await streamersPage.expectManagingBrand(businessSmokeData.brandName);
   await streamersPage.expectVisibleStreamerNames(records.map(record => record.streamer_name));
   await streamersPage.expectStatusFilterOptions();
@@ -94,33 +99,39 @@ test('OP-STREAMER-TC-008 @regression @streamers @readonly Verify exact listing s
   await streamersPage.clearStreamerSearch();
   await streamersPage.expectVisibleStreamerNames(records.map(record => record.streamer_name));
   const reloaded = await streamersPage.loadWhitelistRecords(businessSmokeData.operatorId, () => page.reload());
+  expect(reloaded.filter(record => record.id === account.uid || record.streamer_name === account.username)).toEqual([
+    expect.objectContaining({ id: account.uid, streamer_name: account.username,
+      whitelist_status: 'whitelisting_pending', whitelist_level: 'org' })
+  ]);
+  expect(reloaded.filter(record => record.id === absent.uid || record.streamer_name === absent.username)).toHaveLength(0);
   await brandsPage.expectBrandContextSelected(businessSmokeData.brandName);
   await streamersPage.expectManagingBrand(businessSmokeData.brandName);
   await streamersPage.expectVisibleStreamerNames(reloaded.map(record => record.streamer_name));
   await streamersPage.searchStreamer(account.username);
   await streamersPage.expectVisibleStreamerNames([account.username]);
   await expect(streamersPage.getStreamerRow(account.username).getByRole('cell', { name: 'Whitelisting Pending', exact: true })).toBeVisible();
+  await streamersPage.searchStreamer(absent.username);
+  await streamersPage.expectNoStreamersFound();
   await streamersPage.clearStreamerSearch();
 });
 
-test('OP-STREAMER-TC-009 @regression @streamers @readonly Verify existing pending request usernames UIDs and scopes after reload', async ({ brandsPage, streamersPage, authenticatedPage: page }, testInfo) => {
+test('OP-STREAMER-TC-009 @regression @streamers @readonly Verify pending org request and absent Brand request after reload', async ({ brandsPage, streamersPage, authenticatedPage: page }, testInfo) => {
   annotateZephyr(testInfo, 'OP-STREAMER-TC-009');
-  const accounts = [
-    { ...businessSmokeData.streamerRequests.brandLevel, apiLevel: 'operator' },
-    { ...businessSmokeData.streamerRequests.operatorLevel, apiLevel: 'org' }
-  ] as const;
+  const pending = businessSmokeData.streamerRequests.operatorLevel;
+  const absent = businessSmokeData.streamerRequests.brandLevel;
+  const verifyState = async (records: Awaited<ReturnType<typeof streamersPage.loadWhitelistRecords>>) => {
+    await streamersPage.expectPendingWhitelist(businessSmokeData.operatorId, pending.username, pending.uid, 'org', records);
+    expect(records.filter(record => record.id === absent.uid || record.streamer_name === absent.username)).toHaveLength(0);
+    await streamersPage.searchStreamer(absent.username);
+    await streamersPage.expectNoStreamersFound();
+    await streamersPage.clearStreamerSearch();
+  };
   await brandsPage.selectBrandContext(businessSmokeData.brandName);
   const before = await streamersPage.loadWhitelistRecords(businessSmokeData.operatorId);
   await streamersPage.expectManagingBrand(businessSmokeData.brandName);
-  for (const account of accounts) {
-    await streamersPage.expectPendingWhitelist(businessSmokeData.operatorId, account.username, account.uid, account.apiLevel, before);
-  }
-  await streamersPage.clearStreamerSearch();
+  await verifyState(before);
   const after = await streamersPage.loadWhitelistRecords(businessSmokeData.operatorId, () => page.reload());
   await brandsPage.expectBrandContextSelected(businessSmokeData.brandName);
   await streamersPage.expectManagingBrand(businessSmokeData.brandName);
-  for (const account of accounts) {
-    await streamersPage.expectPendingWhitelist(businessSmokeData.operatorId, account.username, account.uid, account.apiLevel, after);
-  }
-  await streamersPage.clearStreamerSearch();
+  await verifyState(after);
 });

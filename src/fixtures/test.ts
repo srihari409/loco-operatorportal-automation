@@ -29,7 +29,12 @@ export const test = base.extend<LocoFixtures>({
     const controlledRewardId = testInfo.title.match(/\bOP-REWARD-TC-(012|013|014)\b/)?.[1];
     const controlledReward = Boolean(controlledRewardId) &&
       ['@controlled', '@rewards', '@mutation'].every(tag => testInfo.title.includes(tag));
-    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression && !guardedRewardNameSupply && !controlledReward) {
+    const streamerLifecycle = /\bOP-STREAMER-TC-01[01]\b/.test(testInfo.title) &&
+      ['@regression', '@streamers', '@mutation'].every(tag => testInfo.title.includes(tag));
+    const orgStreamerLifecycle = streamerLifecycle && testInfo.title.includes('OP-STREAMER-TC-011');
+    const streamerLifecycleAccount = streamerLifecycle ?
+      (orgStreamerLifecycle ? businessSmokeData.streamerRequests.operatorLevel : businessSmokeData.streamerRequests.brandLevel) : undefined;
+    if (!testInfo.title.includes('@business-smoke') && !guardedQuestRegression && !guardedRewardNameSupply && !controlledReward && !streamerLifecycle) {
       await use();
       return;
     }
@@ -63,8 +68,34 @@ export const test = base.extend<LocoFixtures>({
     await brands.expectBrandContextSelected(businessSmokeData.brandName);
     const ownedIds = new Set<string>();
     const captures: Promise<void>[] = [];
+    let ownedStreamerRequestId = '';
+    let safeOrgDeleteIds: number[] = [];
     page.on('response', response => {
       const url = new URL(response.url());
+      if (streamerLifecycle && streamerLifecycleAccount && response.request().method() === 'POST' &&
+        response.ok() && url.origin === businessSmokeData.apiOrigin &&
+        url.pathname === (orgStreamerLifecycle ? '/api/v1/operator-org/streamers/' :
+          `/api/v1/operator/${businessSmokeData.operatorId}/streamers/`)) {
+        captures.push((async () => {
+          const body = await response.json();
+          const id = body.data?.request_id ?? body.data?.whitelist_request_id;
+          if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) ownedStreamerRequestId = id;
+        })().catch(() => {}));
+      }
+      if (orgStreamerLifecycle && streamerLifecycleAccount && response.request().method() === 'GET' && response.ok() &&
+        url.origin === businessSmokeData.apiOrigin && url.pathname ===
+          `/api/v1/operator/${businessSmokeData.operatorId}/streamers/${streamerLifecycleAccount.uid}/delete-options/`) {
+        captures.push((async () => {
+          const body = await response.json();
+          const data = body.data;
+          if (body.success === true && data?.streamer_id === streamerLifecycleAccount.uid &&
+            data?.whitelist_scope === 'org' && Array.isArray(data.operators) && data.operators.length > 0 &&
+            data.operators.every((operator: { operator_id: unknown; is_active_campaign: unknown }) =>
+              Number.isInteger(operator.operator_id) && operator.is_active_campaign === false)) {
+            safeOrgDeleteIds = data.operators.map((operator: { operator_id: number }) => operator.operator_id).sort((a: number, b: number) => a - b);
+          }
+        })().catch(() => {}));
+      }
       const resource = url.pathname.match(new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/(rewards|campaigns)/$`))?.[1];
       if (response.request().method() !== 'POST' || response.status() !== 201 ||
         url.origin !== businessSmokeData.apiOrigin || !resource) return;
@@ -76,6 +107,7 @@ export const test = base.extend<LocoFixtures>({
     });
     const violations: string[] = [];
     let streamerSubmissions = 0;
+    let streamerDeletions = 0;
     let rewardNameSupplyCreations = 0;
     let rewardNameSupplyEdits = 0;
     let rewardNameSupplyDeactivations = 0;
@@ -89,9 +121,10 @@ export const test = base.extend<LocoFixtures>({
         return;
       }
       const url = new URL(request.url());
-      const streamerCase = /\bOP-STREAMER-TC-00[45]\b/.test(testInfo.title);
-      const orgStreamerCase = testInfo.title.includes('OP-STREAMER-TC-005');
+      const streamerCase = /\bOP-STREAMER-TC-00[45]\b/.test(testInfo.title) || streamerLifecycle;
+      const orgStreamerCase = testInfo.title.includes('OP-STREAMER-TC-005') || orgStreamerLifecycle;
       let approvedStreamerWrite = !streamerCase;
+      let ownedStreamerDelete = false;
       if (streamerCase) {
         const account = orgStreamerCase ? businessSmokeData.streamerRequests.operatorLevel : businessSmokeData.streamerRequests.brandLevel;
         const path = orgStreamerCase ? '/api/v1/operator-org/streamers/' : `/api/v1/operator/${businessSmokeData.operatorId}/streamers/`;
@@ -102,6 +135,18 @@ export const test = base.extend<LocoFixtures>({
             (orgStreamerCase ? body.scope === 'org' : body.scope === undefined || body.scope === 'operator');
           if (approvedStreamerWrite) approvedStreamerWrite = ++streamerSubmissions === 1;
         } catch { approvedStreamerWrite = false; }
+        if (streamerLifecycle && request.method() === 'DELETE') {
+          await Promise.all(captures);
+          const expectedPath = orgStreamerCase ? `/api/v1/operator-org/streamers/${account.uid}/` :
+            `/api/v1/operator/${businessSmokeData.operatorId}/streamers/${account.uid}/`;
+          ownedStreamerDelete = Boolean(ownedStreamerRequestId) && ++streamerDeletions === 1 &&
+            url.pathname === expectedPath && (orgStreamerCase ? (() => {
+              const ids = request.postDataJSON()?.operator_ids;
+              return Array.isArray(ids) && safeOrgDeleteIds.length > 0 &&
+                JSON.stringify([...ids].sort((a, b) => a - b)) === JSON.stringify(safeOrgDeleteIds);
+            })() : true);
+          approvedStreamerWrite = ownedStreamerDelete;
+        }
       }
       const permittedPath = url.pathname.startsWith(`/api/v1/operator/${businessSmokeData.operatorId}/`) ||
         (request.method() === 'POST' && url.pathname === '/api/v1/operator/') ||
@@ -154,7 +199,7 @@ export const test = base.extend<LocoFixtures>({
       const isRecordPost = request.method() === 'POST' &&
         new RegExp(`^/api/v1/operator/${businessSmokeData.operatorId}/(?:rewards|campaigns)/.+`).test(url.pathname);
       const requiresOwnership = ['PUT', 'PATCH', 'DELETE'].includes(request.method()) || isRecordPost;
-      const ownedDeactivation = !requiresOwnership ||
+      const ownedDeactivation = !requiresOwnership || ownedStreamerDelete ||
         (lifecycleResource !== undefined && ownedIds.has(lifecycleResource));
       if (![businessSmokeData.origin as string, businessSmokeData.apiOrigin as string].includes(url.origin) || !permittedPath || !brandSelected || !ownedDeactivation || !approvedStreamerWrite) {
         violations.push(`Blocked ${request.method()} ${url.origin}${url.pathname}: approvedBrand=${brandSelected}, approvedPath=${permittedPath}`);

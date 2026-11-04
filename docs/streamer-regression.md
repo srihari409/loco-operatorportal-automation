@@ -1,4 +1,86 @@
-# Read-only Streamer regression
+# Streamer regression
+
+## 4 November 2026: read-only suite after TC-010
+
+TC-002, TC-003, TC-006 and TC-007 do not assume Supreme.Gunner703 is pending.
+TC-008 previously searched Supreme's pending row; it now checks Brazen's exact
+UID `5X5MWG811F`, `org` scope and pending status, plus Supreme's exact UID/name
+absence before and after reload. TC-009 now verifies Brazen's pending UID/scope
+and Supreme's absence in both normal listing responses and rendered rows
+before and after reload. No request is created to supply a read-only fixture.
+The current approved-Brand state is Supreme absent and Brazen org-wide
+`whitelisting_pending`.
+
+The file-scoped read-only Streamer regression selection passed **7/7** with one
+worker and zero retries: authentication setup and TC-002, TC-003, TC-006,
+TC-007, TC-008 and TC-009. TC-010's prior complete isolated pass justifies
+removing `@blocked @unvalidated` from that case; routine `@regression`
+discovery now includes TC-010. TC-011 retains both quarantine tags.
+The combined selection was not executed because it would submit and delete
+another Supreme request, contrary to the no-new-request instruction. This is
+not a claim of a combined suite pass. The historical sections below record
+the state at their respective inspection dates.
+
+## 2 November 2026: request lifecycle implementation, pending reset
+
+`OP-STREAMER-TC-010` (Brand) and `OP-STREAMER-TC-011` (Operator) are independent
+`@regression @mutation @blocked @unvalidated` cases. They require the exact
+approved UID to be absent before one submission, capture that run's request
+UUID from the successful response, verify pending UID/scope after reload, and
+permit only a matching own-UID deletion. TC-011 checks all currently live
+Brand contexts for absence before submission, uses the portal's org-scope
+delete-options response to identify associated Brands, and verifies absence
+across the live contexts after deletion. TC-011 has not run.
+
+On 3 November 2026, a fresh read-only preflight verified Supreme absent from
+Brand 100414 in the exhaustive HTTP 200 listing and rendered UI; Brazen's
+org-scope pending row remained. TC-010 then ran **once** in isolation with one
+worker and zero retries. Setup and TC-010 passed. Its POST returned HTTP 200
+and new request ID `57ac0ea6-b753-4727-a767-6959e833e715`; exact UID,
+Brand scope (`operator` in the API), pending status and reload persistence
+passed. Own-UID Brand DELETE returned HTTP 200. The same UID was absent in the
+listing and rendered UI after reload, and Brazen's baseline row was unchanged.
+TC-010 remains excluded from routine regression while the older read-only
+pending-fixture assertions are reconciled. TC-011 remains blocked on Brazen's
+earlier association reset; it was not run.
+
+At the 2 November inspection, read-only listing GETs under Brand 100414 showed
+`Supreme.Gunner703 / I7HUOA164L` as `whitelisting_pending` with
+`whitelist_level: operator`, and `Brazen.Hellcat409 / 5X5MWG811F` as
+`whitelisting_pending` with `whitelist_level: org`. Their last captured
+creation-response request IDs are respectively
+`39b4f440-0c00-4c24-bf5a-885b60acaed0` and
+`381d1c74-9aaf-430c-ad72-15fa8baf345d`; normal listing responses expose
+the UID, not the request UUID. The org association is also visible under
+Azure Orbit and Emerald Orbit. `/me/` reported organization `SSRJ2Q7SEBC2`.
+
+Live UI inspection opened and canceled both exact-row delete dialogs with
+write methods blocked. Supreme's dialog says deletion removes whitelist for
+**this brand**. Brazen's dialog offers **This brand only** or **Select brands**;
+it has no literal Operator-level radio. Its read-only delete-options GET
+reported `whitelist_scope: org` and eight Brand IDs, all without active
+campaign blockers. Loaded portal code routes **Select brands** to DELETE
+`/api/v1/operator-org/streamers/{uid}/` with `operator_ids`, while **This
+brand only** uses the Brand-scoped endpoint. Selecting all listed Brands is
+the matching org-path action, but full request withdrawal remains unverified
+until an owned lifecycle run completes. `OP-STREAMER-TC-012 @inspection
+@readonly @blocked` passed once with setup: it checked both dialogs and
+canceled them; no Streamer write occurred. It is excluded from routine
+regression because its pending fixtures will disappear after reset.
+
+**Historical one-time reset gate before TC-010/011:** An authorized person must inspect
+the exact UID and pending scope first. For Supreme, use only its Brand 100414
+trash action and confirm the Brand-only dialog. For Brazen, choose **Select
+brands**, review the org-scope delete-options response and every selected
+Brand ID, then confirm only if all intended associations are covered and no
+dependency warning appears. Do not use **This brand only** for Brazen. After
+each reset, reload and verify absence by exact UID/name in the normal listing;
+for Brazen check every live Brand context. If the org-scope delete leaves a
+pending request or any Brand association, stop and resolve that product
+behavior before running TC-011. The automation never removes these earlier
+requests as setup. Existing read-only TC-003/008/009 assert pending fixtures
+and will need fixture review after the resets; their previous passes remain
+historical evidence, not a claim that they pass after removal.
 
 Implemented and inspected on 26 October 2026. Sources: `StreamersPage`, existing
 Streamer specs, fixtures/approved data, package scripts, business-smoke evidence,
