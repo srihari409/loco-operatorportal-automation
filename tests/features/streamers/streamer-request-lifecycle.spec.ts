@@ -37,7 +37,7 @@ async function readOrgBrandContexts(page: Page, brandsPage: BrandsPage, streamer
 for (const scope of ['brand', 'org'] as const) {
   const account = scope === 'brand' ? businessSmokeData.streamerRequests.brandLevel : businessSmokeData.streamerRequests.operatorLevel;
   const id = scope === 'brand' ? 'OP-STREAMER-TC-010' : 'OP-STREAMER-TC-011';
-  test(`${id} @regression @mutation @streamers ${scope === 'org' ? '@blocked @unvalidated ' : ''}Create and remove own ${scope === 'brand' ? 'Brand' : 'Operator'} request`,
+  test(`${id} @regression @mutation @streamers Create and remove own ${scope === 'brand' ? 'Brand' : 'Operator'} request`,
     async ({ brandsPage, streamersPage, authenticatedPage: page }, testInfo) => {
       test.setTimeout(600_000);
       annotateZephyr(testInfo, id);

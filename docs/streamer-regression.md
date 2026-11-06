@@ -1,5 +1,40 @@
 # Streamer regression
 
+## 5 November 2026: TC-011 isolated pass and absent request fixtures
+
+The existing JUnit report records authentication setup and the isolated
+`OP-STREAMER-TC-011` Operator lifecycle passing (**2/2**, no failures or skips).
+The case captured request ID `1eef8237-ec5e-47aa-8c09-53cfc8647332` for
+Brazen.Hellcat409 / `5X5MWG811F`, scope `org`. Create and own-request DELETE
+both returned HTTP 200; pending/reload checks and final absence checks across
+live Brand contexts passed. This is evidence from the completed run; TC-011
+was not rerun for this documentation update. Its `@blocked @unvalidated` tags
+are removed. Routine regression discovery now includes both TC-010 and TC-011;
+the combined regression has not been run.
+
+Current expected state: Supreme.Gunner703 and Brazen.Hellcat409 are absent.
+TC-003 checks the separate Grim.Enigma409 pending fixture and is unchanged.
+TC-008 retains listing/filter/search/reload coverage but expects Brazen absent
+by exact UID/name and empty search results. TC-009 checks both protected
+accounts absent in listing responses and rendered searches before/after reload.
+No replacement request is submitted for read-only coverage.
+
+Validation commands for this update (the first command executes only read-only
+cases plus authentication setup; the second performs discovery only):
+
+```bash
+npx playwright test tests/features/streamers/streamer-create.spec.ts tests/features/streamers/streamer-regression.spec.ts --project=chromium --grep '(?=.*@regression)(?=.*@readonly)' --grep-invert '@mutation|@business-smoke|@blocked|@unvalidated' --workers=1 --retries=0 --repeat-each=1
+npm run test:regression -- tests/features/streamers --list
+```
+
+Discovery lists setup, TC-002, TC-003, TC-006, TC-007, TC-008, TC-009,
+TC-010 and TC-011: **9 tests in 4 files**. TC-010 and TC-011 are listed only;
+neither is executed in this update. Business smoke is excluded.
+The read-only selection passed **7/7** in 1.6 minutes: authentication setup
+and TC-002, TC-003, TC-006, TC-007, TC-008 and TC-009, with one worker,
+zero retries and one repetition. Typecheck and `git diff --check` passed.
+No Streamer request was submitted and no mutation case was executed.
+
 ## 4 November 2026: read-only suite after TC-010
 
 TC-002, TC-003, TC-006 and TC-007 do not assume Supreme.Gunner703 is pending.
