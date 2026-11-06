@@ -1164,3 +1164,58 @@ were removed after its earlier complete isolated lifecycle pass; TC-011 stays
 blocked and unvalidated. Routine regression discovery includes TC-010, but
 the combined selection was not executed because it would submit and delete
 another Supreme request, contrary to the instruction to make no new request.
+
+### 5 November 2026 Streamer TC-011 isolated pass
+
+The existing JUnit report records authentication setup and the isolated
+`OP-STREAMER-TC-011` Operator lifecycle passing (**2/2**, no failures or skips).
+The case captured request ID `1eef8237-ec5e-47aa-8c09-53cfc8647332` for
+Brazen.Hellcat409 / `5X5MWG811F`, scope `org`. Create and own-request DELETE
+both returned HTTP 200; pending/reload checks and final absence checks across
+live Brand contexts passed. This is evidence from the completed run; TC-011
+was not rerun for this documentation update. Its `@blocked @unvalidated` tags
+are removed. Routine regression discovery now includes both TC-010 and TC-011;
+the combined regression has not been run.
+
+Current expected state: Supreme.Gunner703 and Brazen.Hellcat409 are absent.
+TC-003 checks the separate Grim.Enigma409 pending fixture and is unchanged.
+TC-008 retains listing/filter/search/reload coverage but expects Brazen absent
+by exact UID/name and empty search results. TC-009 checks both protected
+accounts absent in listing responses and rendered searches before/after reload.
+No replacement request is submitted for read-only coverage.
+
+The read-only selection passed **7/7** (setup plus TC-002/003/006/007/008/009)
+in 1.6 minutes with one worker, zero retries and one repetition. Typecheck and
+`git diff --check` passed. Routine discovery lists **9 tests in 4 files**,
+including setup and both lifecycle cases; the combined regression was not run.
+No Streamer request was submitted, and TC-010, TC-011 and business smoke were
+not executed in this update. See `docs/streamer-regression.md` for exact commands.
+
+### 6 November 2026 combined Campaign results and retained TC-005
+
+Combined Campaign business smoke passed **4/4**, including authentication
+setup and TC-005, TC-011 and TC-012. The current JUnit report records zero
+failures, errors or skips. TC-011 retained its own Quest in Deactivated;
+TC-012 retained its own Drop in Deactivated and verified streamer eligibility
+again after release. **TC-005 is retained**, not deactivated by its publication
+case or by this inspection.
+
+Combined Campaign regression passed **15/15**, as supplied in the completed-run
+result for this handover. The current JUnit file is the later business-smoke
+report; the earlier regression report was not independently available during
+this documentation update. Neither suite was rerun here.
+
+Read-only inspection in dev organization `SSRJ2Q7SEBC2` found exactly
+`Auto.Campaign.LinkAccount.20261106.051959` in the normal listing response and
+rendered UI under approved Brand `100414` / `Auto.Brand.20261012.230024`:
+
+- Campaign ID: `Li8EoY9JipyGODJaIu9CwU9CfZe9UxBB`.
+- Status: `scheduled` (UI: **Scheduled**).
+- Saved start: `2026-11-07T05:21:00Z`.
+- Saved end: `2026-11-14T05:21:00Z`.
+- Saved timezone: `UTC`; the details UI displays both times at UTC+00:00.
+
+After reload, listing and detail responses and rendered details confirmed the
+same ID, name, status, Brand and saved schedule. All write methods were blocked;
+Deactivate was not clicked and no portal record was changed. No tests were run
+for this inspection or documentation update.
