@@ -1219,3 +1219,28 @@ After reload, listing and detail responses and rendered details confirmed the
 same ID, name, status, Brand and saved schedule. All write methods were blocked;
 Deactivate was not clicked and no portal record was changed. No tests were run
 for this inspection or documentation update.
+
+### 7 November 2026 read-only Overview smoke and regression
+
+Added `OverviewPage` and focused `@smoke @overview @readonly` and
+`@regression @overview @readonly` cases for approved Brand 100414 and empty
+Brand 100428 in organization `SSRJ2Q7SEBC2`. They use accessible headings,
+roles and labels, compare only displayed metrics with exact Brand/range
+analytics GETs, and block all portal API write attempts. No generated Radix
+IDs or fixed populated-Brand metric numbers are used. Quick Actions and
+View All are checked for visibility only.
+
+After correcting an initial smoke card-container locator failure, isolated
+smoke passed **2/2 including setup** in 22.9 seconds. Isolated regression
+passed **2/2 including setup** in 37.3 seconds. Each ran with one worker,
+zero retries and one repetition. Regression verified 30d/60d/90d requests,
+response-backed empty-Brand zeros at 60d, date preservation across Brand
+switching, and Brand persistence/date reset to 30d after reload. Both cases
+restored original Brand 100428 and issued no portal API writes.
+
+Typecheck and whitespace checks passed. Focused discovery lists setup and
+both cases (**3 tests in 2 files**); Overview-scoped routine regression
+discovery lists setup and one case (**2 tests in 2 files**). No combined or
+broader suite was executed. Live-streamer cards, loading/error/no-Brands
+states, Quick Action navigation and cross-session persistence remain gaps.
+See `docs/overview-regression.md` for exact commands, results and limitations.
