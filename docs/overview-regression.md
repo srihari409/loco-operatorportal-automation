@@ -98,8 +98,7 @@ reload and reported no attempted portal API writes.
 Typecheck and whitespace checks passed. Focused discovery lists **3 tests in
 2 files**: authentication setup, one Overview smoke case and one Overview
 regression case. Routine regression discovery scoped to Overview lists setup
-and the regression case (**2 tests in 2 files**). The two cases were run
-individually, not as a combined suite. No unrelated browser tests were run.
+and the regression case (**2 tests in 2 files**). The two cases also passed together with setup: **3/3 in 52.7 seconds**, one worker and zero retries. No unrelated browser tests were run.
 
 ## Gaps
 

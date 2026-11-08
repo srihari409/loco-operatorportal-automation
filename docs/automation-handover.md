@@ -1240,7 +1240,6 @@ restored original Brand 100428 and issued no portal API writes.
 
 Typecheck and whitespace checks passed. Focused discovery lists setup and
 both cases (**3 tests in 2 files**); Overview-scoped routine regression
-discovery lists setup and one case (**2 tests in 2 files**). No combined or
-broader suite was executed. Live-streamer cards, loading/error/no-Brands
+discovery lists setup and one case (**2 tests in 2 files**). The combined Overview selection passed **3/3 in 52.7 seconds**, including setup, with one worker and zero retries. No broader suite was executed. Live-streamer cards, loading/error/no-Brands
 states, Quick Action navigation and cross-session persistence remain gaps.
 See `docs/overview-regression.md` for exact commands, results and limitations.
