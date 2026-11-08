@@ -1268,3 +1268,40 @@ changes remain uncommitted. Navigation is now covered; submissions, other-role
 permission behavior, live-streamer cards, loading/error/no-Brands states and
 cross-session persistence remain outside these cases. See
 `docs/overview-regression.md` for exact commands and destination evidence.
+
+### 8 November 2026 read-only Team Management coverage
+
+Added `TeamPage` and five focused cases at `/dashboard/team/` in approved
+organization `SSRJ2Q7SEBC2`: one `@smoke @team @readonly` case and four
+`@regression @team @readonly` cases. They cover page/dialog controls and Cancel,
+response-backed member/Brand assignment rows and self locks, search/status
+filters and empty-state recovery, email validation/recovery, and unsaved
+overall/per-Brand/future-access role selections followed by discard.
+
+The observed GET contains **19 Brand assignments for one unique user**, not
+19 members. Counts, names, roles, statuses and fallback `Brand <ID>` labels
+are checked against normal member and Brand GETs. Role controls are scoped
+by visible labels and named Brand buttons; generated Radix IDs are not used.
+No Send Invite, Save Changes, Remove or management confirmation is clicked.
+All portal API write attempts are blocked and make the case fail. The fixture
+cancels open drafts and verifies original Brand 100428 after reload in teardown.
+
+Each case passed individually **2/2 including authentication setup**. Initial
+smoke, assignments, filters and email-validation runs took 28.8, 31.4, 30.5
+and 25.5 seconds respectively. The first unsaved-access run did not advance
+after direct email fill/Next; explicit chip-commit readiness fixed that test
+sequence, and its isolated rerun passed in 35.1 seconds. The combined Team
+selection passed **6/6 including setup** in 1.8 minutes. All runs used one
+worker, zero retries and one repetition, restored Brand 100428, and reported
+no portal API write attempts. Discard left the member GET unchanged and a
+reopened invitation draft clean. Typecheck and whitespace checks passed.
+Focused discovery lists **6 tests in 2 files**; Team-scoped routine regression
+discovery lists **5 tests in 2 files**. Changes remain uncommitted.
+
+All current rows are self-locked, so existing-member management, No Access,
+removal and Operator Admin confirmation dialogs remain live-fixture gaps.
+Only Joined has positive rows, and the current display name equals the email,
+limiting independent positive-status and name-only/email-only search coverage.
+Invitation delivery, persisted role/feature-permission changes and other-role
+behavior are untested. No mutation or unrelated browser tests ran. See
+`docs/team-regression.md` for exact commands, results, safety and remaining gaps.
