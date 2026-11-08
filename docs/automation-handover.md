@@ -1243,3 +1243,28 @@ both cases (**3 tests in 2 files**); Overview-scoped routine regression
 discovery lists setup and one case (**2 tests in 2 files**). The combined Overview selection passed **3/3 in 52.7 seconds**, including setup, with one worker and zero retries. No broader suite was executed. Live-streamer cards, loading/error/no-Brands
 states, Quick Action navigation and cross-session persistence remain gaps.
 See `docs/overview-regression.md` for exact commands, results and limitations.
+
+### 8 November 2026 read-only Overview navigation regression
+
+Added one `@regression @overview @readonly` case that clicks all four Quick
+Actions and Active Streamers → View All under approved Brand 100414. New
+Campaign opens `/dashboard/campaigns/new/` and its Create Campaign / Choose
+Campaign Type form. Add Reward opens the `/dashboard/rewards/` listing;
+Manage Streamers and View All open `/dashboard/streamers/`; Brand Settings
+opens the `/dashboard/brands/` listing. Each destination's loaded controls and
+approved Brand banner are checked. The case returns through the Overview
+navigation link between actions and checks Brand context again. No form is
+submitted. Teardown returns to Overview before restoring the original Brand,
+including when a navigation failure leaves a destination page open.
+
+The new case passed alone **2/2 including setup** in 32.3 seconds. The combined
+Overview run passed **4/4 including setup** in 1.3 minutes, covering smoke,
+metrics/persistence and navigation. Both runs used one worker, zero retries
+and one repetition. All cases restored original Brand 100428 and reported no
+portal API write attempts. Typecheck and `git diff --check` passed. Focused
+discovery lists **4 tests in 2 files**; Overview-scoped routine regression
+discovery lists **3 tests in 2 files**. No unrelated browser tests ran and
+changes remain uncommitted. Navigation is now covered; submissions, other-role
+permission behavior, live-streamer cards, loading/error/no-Brands states and
+cross-session persistence remain outside these cases. See
+`docs/overview-regression.md` for exact commands and destination evidence.

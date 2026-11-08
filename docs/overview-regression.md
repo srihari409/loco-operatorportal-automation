@@ -15,10 +15,10 @@ are unchanged.
 
 `@smoke @overview @readonly` verifies the approved Brand, Overview heading,
 three metric cards, the date combobox and its 30/60/90-day options, all four
-Quick Actions, and the Active Streamers heading/View All button. Quick Actions
-and View All are never clicked.
+Quick Actions, and the Active Streamers heading/View All button. The smoke
+case checks these actions for visibility without clicking them.
 
-`@regression @overview @readonly` compares the visible values with a successful
+The metrics `@regression @overview @readonly` case compares visible values with a successful
 matching GET to
 `/api/v1/operator/{brandId}/analytics/?metrics=campaigns,rewards,streamers&date_range={range}`:
 
@@ -67,13 +67,13 @@ heading through its three parent containers. Quick-action accessible names
 include the tooltip image's `tooltip` label. Generated Radix IDs and metric
 positions are not used.
 
-## Validation
+## 7 November validation
 
 Cases are executed individually, each with authentication setup:
 
 ```bash
 npx playwright test tests/features/overview/overview.spec.ts --project=chromium --grep @smoke --workers=1 --retries=0 --repeat-each=1
-npx playwright test tests/features/overview/overview.spec.ts --project=chromium --grep @regression --workers=1 --retries=0 --repeat-each=1
+npx playwright test tests/features/overview/overview.spec.ts --project=chromium --grep 'matches analytics' --workers=1 --retries=0 --repeat-each=1
 npm run typecheck
 npx playwright test tests/features/overview/overview.spec.ts --project=chromium --workers=1 --retries=0 --repeat-each=1 --list
 git diff --check
@@ -100,9 +100,56 @@ Typecheck and whitespace checks passed. Focused discovery lists **3 tests in
 regression case. Routine regression discovery scoped to Overview lists setup
 and the regression case (**2 tests in 2 files**). The two cases also passed together with setup: **3/3 in 52.7 seconds**, one worker and zero retries. No unrelated browser tests were run.
 
-## Gaps
+## 8 November navigation coverage
 
-- Quick Action navigation and View All behavior are intentionally untested.
+Added one `@regression @overview @readonly` navigation case. Starting on
+Overview with approved Brand 100414, it clicks each action, checks the exact
+destination URL and loaded page/form, verifies the approved Brand banner,
+then returns through the Overview navigation link and verifies the Brand
+again before the next action.
+
+| Action | Destination | Loaded-page assertion |
+|---|---|---|
+| New Campaign | `/dashboard/campaigns/new/` | Create Campaign, Choose Campaign Type, Live Preview |
+| Add Reward | `/dashboard/rewards/` | Rewards listing with Add Reward and Active/Deactivated filters |
+| Manage Streamers | `/dashboard/streamers/` | Streamers listing with search, sort and status controls |
+| Brand Settings | `/dashboard/brands/` | Brands listing with Add Brand and Active/Deactivated filters |
+| Active Streamers → View All | `/dashboard/streamers/` | Streamers listing and approved Managing streamers banner |
+
+Add Reward and Brand Settings open listing pages; they do not directly open
+creation or editing forms. The New Campaign form is inspected without
+selecting a type, entering data or submitting. All five actions return to
+Overview. The existing API write guard remains active throughout navigation
+and teardown. Teardown now first returns to Overview so original-Brand
+restoration can also work if a navigation assertion fails on another page.
+
+```bash
+npx playwright test tests/features/overview/overview.spec.ts --project=chromium --grep 'navigates Quick Actions' --workers=1 --retries=0 --repeat-each=1
+npx playwright test tests/features/overview/overview.spec.ts --project=chromium --workers=1 --retries=0 --repeat-each=1
+npm run typecheck
+npx playwright test tests/features/overview/overview.spec.ts --project=chromium --workers=1 --retries=0 --repeat-each=1 --list
+npm run test:regression -- tests/features/overview --list
+git diff --check
+```
+
+On 8 November, the new case passed alone: **2/2 including authentication
+setup**, in 32.3 seconds. All five exact destinations above were confirmed,
+with Brand 100414 retained at each destination and after each return to
+Overview. The combined Overview selection then passed **4/4 including setup**
+in 1.3 minutes: smoke, metrics/persistence regression and navigation regression.
+Both runs used one worker, zero retries and one repetition. Every case restored
+original Brand 100428; no portal API writes were attempted and no forms were
+submitted. Destination evidence is attached as `overview-navigation-destinations`.
+
+Final typecheck and `git diff --check` passed. Focused discovery lists **4 tests
+in 2 files** (setup plus all three Overview cases). Overview-scoped routine
+regression discovery lists **3 tests in 2 files** (setup plus the two regression
+cases). No unrelated browser tests were executed and no changes were committed.
+
+## Remaining gaps
+
+- Form submission, creation/editing and permission-dependent navigation for
+  other roles remain outside this read-only navigation case.
 - Neither inspected Brand currently supplies a live-streamer fixture, so
   populated Active Streamers cards, viewer counts and the four-card limit are
   not covered. The empty Brand's displayed empty state is covered.

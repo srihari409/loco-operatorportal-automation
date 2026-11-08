@@ -26,6 +26,15 @@ export class OverviewPage {
   get brandControl() {
     return this.page.getByRole('banner').getByRole('button').filter({ hasText: 'Active Brand' });
   }
+  get activeStreamersSection() {
+    return this.main.getByRole('heading', { name: 'Active Streamers', exact: true, level: 2 })
+      .locator('..').locator('..');
+  }
+
+  quickAction(name: 'New Campaign' | 'Add Reward' | 'Manage Streamers' | 'Brand Settings') {
+    // The tooltip image contributes "tooltip" to the accessible button name.
+    return this.main.getByRole('button', { name: `${name} tooltip`, exact: true });
+  }
 
   async open(): Promise<void> {
     await this.page.goto('/dashboard/');
@@ -115,12 +124,11 @@ export class OverviewPage {
       await expect(this.metricCard(title).getByRole('heading', { level: 2 })).toBeVisible();
     }
     await expect(this.main.getByRole('heading', { name: 'Quick Actions', exact: true, level: 2 })).toBeVisible();
-    for (const name of ['New Campaign', 'Add Reward', 'Manage Streamers', 'Brand Settings']) {
-      // The tooltip image contributes "tooltip" to the accessible button name.
-      await expect(this.main.getByRole('button', { name: `${name} tooltip`, exact: true })).toBeVisible();
+    for (const name of ['New Campaign', 'Add Reward', 'Manage Streamers', 'Brand Settings'] as const) {
+      await expect(this.quickAction(name)).toBeVisible();
     }
     await expect(this.main.getByRole('heading', { name: 'Active Streamers', exact: true, level: 2 })).toBeVisible();
-    await expect(this.main.getByRole('button', { name: 'View All', exact: true })).toBeVisible();
+    await expect(this.activeStreamersSection.getByRole('button', { name: 'View All', exact: true })).toBeVisible();
     await this.dateControl.click();
     await expect(this.page.getByRole('listbox').getByRole('option')).toHaveText(Object.values(rangeLabels));
     await this.page.getByRole('listbox').press('Escape');

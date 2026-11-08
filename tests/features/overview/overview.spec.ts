@@ -1,6 +1,10 @@
 import { test as base, expect } from '../../../src/fixtures/test';
 import { businessSmokeData } from '../../../src/config/test-data';
 import { OverviewPage, type OverviewBrand } from '../../../src/pages/OverviewPage';
+import { CampaignsPage } from '../../../src/pages/CampaignsPage';
+import { RewardsPage } from '../../../src/pages/RewardsPage';
+import { StreamersPage } from '../../../src/pages/StreamersPage';
+import { BrandsPage } from '../../../src/pages/BrandsPage';
 
 const approved: OverviewBrand = { id: '100414', name: businessSmokeData.brandName };
 const empty: OverviewBrand = { id: '100428', name: 'Auto.Brand.20261031.114942' };
@@ -54,6 +58,9 @@ const test = base.extend<{ overview: OverviewPage }>({
       await use(overview);
     } finally {
       try {
+        // A failed navigation assertion can leave the test on a destination page.
+        await page.keyboard.press('Escape');
+        await overview.open();
         await overview.selectBrand(original);
         await overview.captureAnalyticsAfter(original.id, '30d', () => page.reload());
         await overview.expectLoaded();
@@ -111,4 +118,53 @@ test('Overview @regression @overview @readonly matches analytics date ranges emp
     body: JSON.stringify(observations), contentType: 'application/json'
   });
   console.log('Overview response comparisons:', JSON.stringify(observations));
+});
+
+test('Overview @regression @overview @readonly navigates Quick Actions and Active Streamers View All without submitting', async ({ overview, page }, testInfo) => {
+  const campaigns = new CampaignsPage(page);
+  const rewards = new RewardsPage(page);
+  const streamers = new StreamersPage(page);
+  const brands = new BrandsPage(page);
+  const destinations: { action: string; url: string; brandId: string }[] = [];
+  const actions = [
+    { name: 'New Campaign', path: '/dashboard/campaigns/new/', loaded: () => campaigns.expectCampaignCreationPageLoaded() },
+    { name: 'Add Reward', path: '/dashboard/rewards/', loaded: () => rewards.expectLoaded() },
+    { name: 'Manage Streamers', path: '/dashboard/streamers/', loaded: () => streamers.expectLoaded() },
+    { name: 'Brand Settings', path: '/dashboard/brands/', loaded: () => brands.expectLoaded() }
+  ] as const;
+
+  const returnToOverview = async () => {
+    await page.getByRole('navigation').getByRole('link', { name: 'Overview', exact: true }).click();
+    await overview.expectLoaded();
+    await overview.expectBrand(approved);
+  };
+  const recordDestination = async (action: string, path: string) => {
+    await expect(page).toHaveURL(`${businessSmokeData.origin}${path}`);
+    await overview.expectBrand(approved);
+    const destination = { action, url: page.url(), brandId: approved.id };
+    destinations.push(destination);
+    console.log('Overview navigation destination:', JSON.stringify(destination));
+  };
+
+  for (const action of actions) {
+    await test.step(`${action.name} loads ${action.path} and returns to Overview`, async () => {
+      await overview.expectLoaded();
+      await overview.expectBrand(approved);
+      await overview.quickAction(action.name).click();
+      await action.loaded();
+      await recordDestination(action.name, action.path);
+      await returnToOverview();
+    });
+  }
+  await test.step('Active Streamers View All opens Streamers and returns to Overview', async () => {
+    await overview.expectBrand(approved);
+    await overview.activeStreamersSection.getByRole('button', { name: 'View All', exact: true }).click();
+    await streamers.expectLoaded();
+    await streamers.expectManagingBrand(approved.name);
+    await recordDestination('Active Streamers → View All', '/dashboard/streamers/');
+    await returnToOverview();
+  });
+  await testInfo.attach('overview-navigation-destinations', {
+    body: JSON.stringify(destinations), contentType: 'application/json'
+  });
 });
